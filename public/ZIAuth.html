@@ -1,3 +1,8 @@
+yea ok its in netlify/functions
+/encodeInfinity.js
+
+now rewrite the html 
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -14,6 +19,8 @@
       align-items: center;
       height: 100vh;
     }
+
+    
     .auth-card {
       width: 360px;
       background: #16161a;
@@ -23,21 +30,51 @@
       box-shadow: 0 0 25px rgba(0,0,0,0.4);
       text-align: center;
     }
-    h2 { color: #00e0ff; margin-bottom: 20px; }
+
+    h2 {
+      color: #00e0ff;
+      margin-bottom: 20px;
+    }
+
     input {
-      width: 100%; padding: 10px; margin: 8px 0;
-      border-radius: 8px; border: 1px solid #333;
-      background: #0d0d0f; color: #fff;
+      width: 100%;
+      padding: 10px;
+      margin: 8px 0;
+      border-radius: 8px;
+      border: 1px solid #333;
+      background: #0d0d0f;
+      color: #fff;
     }
+
     button {
-      width: 100%; padding: 10px; margin-top: 12px;
-      border: none; border-radius: 8px;
-      background: #00e0ff; color: #000;
-      font-weight: bold; cursor: pointer; transition: 0.2s;
+      width: 100%;
+      padding: 10px;
+      margin-top: 12px;
+      border: none;
+      border-radius: 8px;
+      background: #00e0ff;
+      color: #000;
+      font-weight: bold;
+      cursor: pointer;
+      transition: 0.2s;
     }
-    button:hover { background: #00b5cc; }
-    .switch { color:#999; font-size:14px; margin-top:12px; cursor:pointer; }
-    .status { margin-top:10px; color:#888; font-size:13px; }
+
+    button:hover {
+      background: #00b5cc;
+    }
+
+    .switch {
+      color: #999;
+      font-size: 14px;
+      margin-top: 12px;
+      cursor: pointer;
+    }
+
+    .status {
+      margin-top: 10px;
+      color: #888;
+      font-size: 13px;
+    }
   </style>
 </head>
 <body>
@@ -71,7 +108,7 @@
 
     let mode = "login";
 
-    // switch modes
+    // Switch modes
     switchMode.onclick = () => {
       mode = mode === "login" ? "signup" : "login";
       formTitle.textContent = mode === "login" ? "Sign In" : "Create Account";
@@ -84,13 +121,13 @@
       statusEl.textContent = "";
     };
 
-    // password validation
+    // Password validation
     function validPassword(pwd) {
       const rules = [/.{6,}/,/[A-Z]/,/[a-z]/,[0-9]/,/[^A-Za-z0-9]/];
       return rules.every(r => r.test(pwd));
     }
 
-    // encode password locally
+    // Local encoder (no network)
     async function getPasswordHash(password) {
       try {
         const password_hash = await buildPasswordHash(password);
@@ -102,7 +139,7 @@
       }
     }
 
-    // submit
+    // Submit
     submitBtn.onclick = async () => {
       const email = emailInput.value.trim();
       const rawPassword = passInput.value.trim();
@@ -122,10 +159,9 @@
 
       try {
         const password_hash = await getPasswordHash(rawPassword);
-
         statusEl.textContent = "Connecting...";
-        let result;
 
+        let result;
         if (mode === "signup") {
           result = await supabase.auth.signUp({
             email,
@@ -165,14 +201,13 @@
         }
 
         localStorage.setItem("ztab_user", JSON.stringify(result.data.user));
-
       } catch (err) {
         console.error(err);
         statusEl.textContent = "⚠️ " + err.message;
       }
     };
 
-    // test connection
+    // Connection check
     (async () => {
       const { error } = await supabase.from("infinity_users").select("*").limit(1);
       statusEl.textContent = error
@@ -181,4 +216,3 @@
     })();
   </script>
 </body>
-</html>
