@@ -82,22 +82,42 @@
     <div class="status" id="status"></div>
   </div>
 
-  <script type="module">
-    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-    import { encodeInfinity } from "./encodeInfinity.js";
+  <!-- Supabase SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-    const supabase = createClient(
+  <script>
+    // === ENCODE INFINITY ===
+    const glyphToChar = {
+      "—": "A", "\\": "B", "|": "C", "/": "D", "=": "E",
+      "— —": "F", "— \\": "G", "— |": "H", "— /": "I", "— — —": "J",
+      "— — \\": "K", "— — |": "L", "— — /": "M", "| |": "N", "| —": "O",
+      "| \\": "P", "| /": "Q", "| | |": "R", "\\ — —": "S", "\\ | \\": "T",
+      "\\ | /": "U", "/ | \\": "V", "/ / /": "W", "\\ \\ \\": "X",
+      "/ / |": "Y", "\\ \\ |": "Z"
+    };
+
+    const charToGlyph = {};
+    for (const [glyph, char] of Object.entries(glyphToChar)) charToGlyph[char] = glyph;
+
+    function encodeInfinity(text) {
+      const up = String(text).toUpperCase();
+      const encoded = `<\n${[...up].map(ch => charToGlyph[ch] || ch).join(" ")}\n>`;
+      return encoded.replace(/\s+/g, ""); // compact form
+    }
+
+    // === SUPABASE AUTH ===
+    const supabase = window.supabase.createClient(
       "https://mxjjkvudfapooaftftzp.supabase.co",
       "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
     );
 
-    const emailInput = document.getElementById("email");
-    const passInput  = document.getElementById("password");
-    const nameInput  = document.getElementById("display-name");
-    const submitBtn  = document.getElementById("submit-btn");
-    const switchMode = document.getElementById("switch-mode");
-    const formTitle  = document.getElementById("form-title");
-    const statusEl   = document.getElementById("status");
+    const emailInput  = document.getElementById("email");
+    const passInput   = document.getElementById("password");
+    const nameInput   = document.getElementById("display-name");
+    const submitBtn   = document.getElementById("submit-btn");
+    const switchMode  = document.getElementById("switch-mode");
+    const formTitle   = document.getElementById("form-title");
+    const statusEl    = document.getElementById("status");
 
     let mode = "login";
 
@@ -135,13 +155,8 @@
       }
 
       statusEl.textContent = "Encoding password...";
-
-      // 1️⃣ hash with SHA-256
       const hashed = await hashPassword(password);
-
-      // 2️⃣ pass hashed value into encodeInfinity.js
       const encodedPassword = encodeInfinity(hashed);
-
       statusEl.textContent = "Connecting...";
 
       try {
@@ -173,7 +188,6 @@
             email,
             password: encodedPassword,
           });
-
           if (result.error) throw result.error;
           statusEl.textContent = `✅ Logged in as ${result.data.user.email}`;
         }
@@ -185,12 +199,12 @@
       }
     };
 
-    const testConn = async () => {
+    async function testConn() {
       const { error } = await supabase.from("infinity_users").select("*").limit(1);
       statusEl.textContent = error
         ? "❌ Supabase not reachable"
         : "🟢 Connected to Supabase";
-    };
+    }
     testConn();
   </script>
 </body>
