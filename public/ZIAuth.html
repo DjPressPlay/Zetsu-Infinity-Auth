@@ -83,7 +83,7 @@
     <div class="status" id="status"></div>
   </div>
 
-  <script type="module">
+   <script type="module">
     import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
     const SUPABASE_URL = "https://mxjjkvudfapooaftftzp.supabase.co";
@@ -102,7 +102,7 @@
 
     let mode = "login";
 
-    // SWITCH MODES
+    // toggle login/signup
     switchMode.onclick = () => {
       mode = mode === "login" ? "signup" : "login";
       formTitle.textContent = mode === "login" ? "Sign In" : "Create Account";
@@ -115,83 +115,80 @@
       statusEl.textContent = "";
     };
 
-    // PASSWORD VALIDATION
     function validPassword(pwd) {
-      const rules = [
-        /.{6,}/,           // min 6 chars
-        /[A-Z]/,           // at least one uppercase
-        /[a-z]/,           // at least one lowercase
-        /[0-9]/,           // at least one number
-        /[^A-Za-z0-9]/     // at least one special symbol
-      ];
+      const rules = [/.{6,}/,/[A-Z]/,/[a-z]/,[0-9]/,/[^A-Za-z0-9]/];
       return rules.every(r => r.test(pwd));
     }
 
-    // SUBMIT
+    // helper: call Netlify function to encode
+    async function getPasswordHash(rawPassword) {
+      const res = await fetch("/.netlify/functions/encodeInfinity", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: rawPassword })
+      });
+      if (!res.ok) throw new Error("encodeInfinity function error");
+      const data = await res.json();
+      if (!data.password_hash) throw new Error("Invalid encoder response");
+      return data.password_hash;
+    }
+
+    // submit handler
     submitBtn.onclick = async () => {
       const email = emailInput.value.trim();
-      const password = passInput.value.trim();
+      const rawPassword = passInput.value.trim();
       const displayName = nameInput.value.trim();
 
-      if (!email || !password) {
+      if (!email || !rawPassword) {
         alert("Enter email and password");
         return;
       }
-
-      if (mode === "signup" && !validPassword(password)) {
+      if (mode === "signup" && !validPassword(rawPassword)) {
         alert("Password must include uppercase, lowercase, number, special symbol, and be at least 6 characters.");
         return;
       }
 
-      statusEl.textContent = "Connecting...";
-
       try {
+        statusEl.textContent = "Building password hash...";
+        const password_hash = await getPasswordHash(rawPassword);
+        statusEl.textContent = "Hash verified — sending to Supabase...";
+
         let result;
         if (mode === "signup") {
           result = await supabase.auth.signUp({
             email,
-            password,
+            password: password_hash,
             options: {
               emailRedirectTo: window.location.origin,
               data: { display_name: displayName, created_via: "ZTAB_AUTH_v0.2" },
             },
           });
-
           if (result.error) throw result.error;
+
           const user = result.data.user;
-
           await supabase.from("infinity_users").insert([
-            {
-              id: user.id,
-              email: user.email,
-              display_name: displayName,
-              created_at: new Date().toISOString(),
-            },
+            { id:user.id, email:user.email, display_name:displayName, created_at:new Date().toISOString() }
           ]);
-
           statusEl.textContent = `✅ Account created for ${displayName || user.email}`;
-          console.log("New user synced:", user);
 
         } else {
-          result = await supabase.auth.signInWithPassword({ email, password });
+          result = await supabase.auth.signInWithPassword({ email, password: password_hash });
           if (result.error) throw result.error;
           statusEl.textContent = `✅ Logged in as ${result.data.user.email}`;
-          console.log("Logged in:", result.data.user);
         }
 
         localStorage.setItem("ztab_user", JSON.stringify(result.data.user));
-
       } catch (err) {
         console.error(err);
         statusEl.textContent = "⚠️ " + err.message;
       }
     };
 
-    const testConn = async () => {
+    // connection test
+    (async () => {
       const { error } = await supabase.from("infinity_users").select("*").limit(1);
-      statusEl.textContent = error
-        ? "❌ Supabase not reachable"
-        : "🟢 Connected to Supabase";
-    };
-    testConn();
+      statusEl.textContent = error ? "❌ Supabase not reachable" : "🟢 Connected to Supabase";
+    })();
   </script>
+</body>
+</html>
