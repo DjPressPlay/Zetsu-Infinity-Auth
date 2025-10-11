@@ -2,8 +2,8 @@
   "name": "ztab-auth",
   "version": "1.0.0",
   "scripts": {
-    "build": "esbuild src/ZIAuth.html --bundle --outfile=dist/index.html --loader:.html=text --minify",
-    "dev": "esbuild src/index.html --bundle --outfile=dist/index.html --loader:.html=text --watch"
+    "build": "esbuild public/ZIAuth.html --bundle --outfile=dist/index.html --loader:.html=text --minify",
+    "dev": "esbuild  public/ZIAuth.html --bundle --outfile=dist/index.html --loader:.html=text --watch"
   },
   "dependencies": {},
   "devDependencies": {
