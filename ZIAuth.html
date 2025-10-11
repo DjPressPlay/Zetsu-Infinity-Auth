@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>ZTAB — Auth v0.1</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: "Inter", sans-serif;
+      background: #0d0d0f;
+      color: #eaeaea;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+
+    .auth-card {
+      width: 360px;
+      background: #16161a;
+      border: 1px solid #222;
+      border-radius: 14px;
+      padding: 32px;
+      box-shadow: 0 0 25px rgba(0,0,0,0.4);
+      text-align: center;
+    }
+
+    h2 {
+      color: #00e0ff;
+      margin-bottom: 20px;
+    }
+
+    input {
+      width: 100%;
+      padding: 10px;
+      margin: 8px 0;
+      border-radius: 8px;
+      border: 1px solid #333;
+      background: #0d0d0f;
+      color: #fff;
+    }
+
+    button {
+      width: 100%;
+      padding: 10px;
+      margin-top: 12px;
+      border: none;
+      border-radius: 8px;
+      background: #00e0ff;
+      color: #000;
+      font-weight: bold;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    button:hover {
+      background: #00b5cc;
+    }
+
+    .switch {
+      color: #999;
+      font-size: 14px;
+      margin-top: 12px;
+      cursor: pointer;
+    }
+
+    .status {
+      margin-top: 10px;
+      color: #888;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+    <div class="auth-card">
+    <h2 id="form-title">Sign In</h2>
+    <input type="text" id="display-name" placeholder="Display Name" style="display:none;" />
+    <input type="email" id="email" placeholder="Email" />
+    <input type="password" id="password" placeholder="Password" />
+    <button id="submit-btn">Login</button>
+    <div class="switch" id="switch-mode">Need an account? Sign Up</div>
+    <div class="status" id="status"></div>
+  </div>
+
+  <script type="module">
+    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+    const SUPABASE_URL = "https://mxjjkvudfapooaftftzp.supabase.co";
+    const SUPABASE_ANON_KEY =
+      "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14amprdnVkZmFwb29hZnRmdHpwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTg4ODM4NTgsImV4cCI6MjA3NDQ1OTg1OH0.G_IM7FeD9tihLLLPCSJMyMP_hoPpVHPv_-kqoO3ocRE";
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const emailInput = document.getElementById("email");
+    const passInput = document.getElementById("password");
+    const nameInput = document.getElementById("display-name");
+    const submitBtn = document.getElementById("submit-btn");
+    const switchMode = document.getElementById("switch-mode");
+    const formTitle = document.getElementById("form-title");
+    const statusEl = document.getElementById("status");
+
+    let mode = "login";
+
+    // SWITCH MODES
+    switchMode.onclick = () => {
+      mode = mode === "login" ? "signup" : "login";
+      formTitle.textContent = mode === "login" ? "Sign In" : "Create Account";
+      submitBtn.textContent = mode === "login" ? "Login" : "Sign Up";
+      switchMode.textContent =
+        mode === "login"
+          ? "Need an account? Sign Up"
+          : "Already have an account? Sign In";
+      nameInput.style.display = mode === "signup" ? "block" : "none";
+      statusEl.textContent = "";
+    };
+
+    // PASSWORD VALIDATION
+    function validPassword(pwd) {
+      const rules = [
+        /.{6,}/,           // min 6 chars
+        /[A-Z]/,           // at least one uppercase
+        /[a-z]/,           // at least one lowercase
+        /[0-9]/,           // at least one number
+        /[^A-Za-z0-9]/     // at least one special symbol
+      ];
+      return rules.every(r => r.test(pwd));
+    }
+
+    // SUBMIT
+    submitBtn.onclick = async () => {
+      const email = emailInput.value.trim();
+      const password = passInput.value.trim();
+      const displayName = nameInput.value.trim();
+
+      if (!email || !password) {
+        alert("Enter email and password");
+        return;
+      }
+
+      if (mode === "signup" && !validPassword(password)) {
+        alert("Password must include uppercase, lowercase, number, special symbol, and be at least 6 characters.");
+        return;
+      }
+
+      statusEl.textContent = "Connecting...";
+
+      try {
+        let result;
+        if (mode === "signup") {
+          result = await supabase.auth.signUp({
+            email,
+            password,
+            options: {
+              emailRedirectTo: window.location.origin,
+              data: { display_name: displayName, created_via: "ZTAB_AUTH_v0.2" },
+            },
+          });
+
+          if (result.error) throw result.error;
+          const user = result.data.user;
+
+          await supabase.from("infinity_users").insert([
+            {
+              id: user.id,
+              email: user.email,
+              display_name: displayName,
+              created_at: new Date().toISOString(),
+            },
+          ]);
+
+          statusEl.textContent = `✅ Account created for ${displayName || user.email}`;
+          console.log("New user synced:", user);
+
+        } else {
+          result = await supabase.auth.signInWithPassword({ email, password });
+          if (result.error) throw result.error;
+          statusEl.textContent = `✅ Logged in as ${result.data.user.email}`;
+          console.log("Logged in:", result.data.user);
+        }
+
+        localStorage.setItem("ztab_user", JSON.stringify(result.data.user));
+
+      } catch (err) {
+        console.error(err);
+        statusEl.textContent = "⚠️ " + err.message;
+      }
+    };
+
+    const testConn = async () => {
+      const { error } = await supabase.from("infinity_users").select("*").limit(1);
+      statusEl.textContent = error
+        ? "❌ Supabase not reachable"
+        : "🟢 Connected to Supabase";
+    };
+    testConn();
+  </script>
