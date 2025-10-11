@@ -1,79 +1,5 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <title>ZTAB — Auth v0.1</title>
-  <style>
-    body {
-      margin: 0;
-      font-family: "Inter", sans-serif;
-      background: #0d0d0f;
-      color: #eaeaea;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 100vh;
-    }
-
-    
-    .auth-card {
-      width: 360px;
-      background: #16161a;
-      border: 1px solid #222;
-      border-radius: 14px;
-      padding: 32px;
-      box-shadow: 0 0 25px rgba(0,0,0,0.4);
-      text-align: center;
-    }
-
-    h2 {
-      color: #00e0ff;
-      margin-bottom: 20px;
-    }
-
-    input {
-      width: 100%;
-      padding: 10px;
-      margin: 8px 0;
-      border-radius: 8px;
-      border: 1px solid #333;
-      background: #0d0d0f;
-      color: #fff;
-    }
-
-    button {
-      width: 100%;
-      padding: 10px;
-      margin-top: 12px;
-      border: none;
-      border-radius: 8px;
-      background: #00e0ff;
-      color: #000;
-      font-weight: bold;
-      cursor: pointer;
-      transition: 0.2s;
-    }
-
-    button:hover {
-      background: #00b5cc;
-    }
-
-    .switch {
-      color: #999;
-      font-size: 14px;
-      margin-top: 12px;
-      cursor: pointer;
-    }
-
-    .status {
-      margin-top: 10px;
-      color: #888;
-      font-size: 13px;
-    }
-  </style>
-</head>
 <body>
-    <div class="auth-card">
+  <div class="auth-card">
     <h2 id="form-title">Sign In</h2>
     <input type="text" id="display-name" placeholder="Display Name" style="display:none;" />
     <input type="email" id="email" placeholder="Email" />
@@ -83,7 +9,7 @@
     <div class="status" id="status"></div>
   </div>
 
-    <script type="module">
+  <script type="module">
     import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
     const SUPABASE_URL = "https://mxjjkvudfapooaftftzp.supabase.co";
@@ -127,33 +53,55 @@
       return rules.every(r => r.test(pwd));
     }
 
+    // Encode password through Netlify function
+    async function getPasswordHash(password) {
+      const res = await fetch("/.netlify/functions/encodeInfinity", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password })
+      });
+      if (!res.ok) throw new Error("Infinity encoder failed");
+      const data = await res.json();
+      if (!data.password_hash) throw new Error("Encoder response invalid");
+      return data.password_hash;
+    }
+
     // SUBMIT
     submitBtn.onclick = async () => {
       const email = emailInput.value.trim();
-      const password = passInput.value.trim();
+      const rawPassword = passInput.value.trim();
       const displayName = nameInput.value.trim();
 
-      if (!email || !password) {
+      if (!email || !rawPassword) {
         alert("Enter email and password");
         return;
       }
 
-      if (mode === "signup" && !validPassword(password)) {
+      if (mode === "signup" && !validPassword(rawPassword)) {
         alert("Password must include uppercase, lowercase, number, special symbol, and be at least 6 characters.");
         return;
       }
 
-      statusEl.textContent = "Connecting...";
+      statusEl.textContent = "Encoding password...";
 
       try {
+        // 1. Encode the password via Infinity encoder
+        const password_hash = await getPasswordHash(rawPassword);
+
+        // 2. Proceed with Supabase using the encoded hash
+        statusEl.textContent = "Connecting...";
         let result;
+
         if (mode === "signup") {
           result = await supabase.auth.signUp({
             email,
-            password,
+            password: password_hash,
             options: {
               emailRedirectTo: window.location.origin,
-              data: { display_name: displayName, created_via: "ZTAB_AUTH_v0.2" },
+              data: {
+                display_name: displayName,
+                created_via: "ZTAB_AUTH_v0.3"
+              },
             },
           });
 
@@ -165,15 +113,18 @@
               id: user.id,
               email: user.email,
               display_name: displayName,
+              password_hash,
               created_at: new Date().toISOString(),
             },
           ]);
 
           statusEl.textContent = `✅ Account created for ${displayName || user.email}`;
           console.log("New user synced:", user);
-
         } else {
-          result = await supabase.auth.signInWithPassword({ email, password });
+          result = await supabase.auth.signInWithPassword({
+            email,
+            password: password_hash,
+          });
           if (result.error) throw result.error;
           statusEl.textContent = `✅ Logged in as ${result.data.user.email}`;
           console.log("Logged in:", result.data.user);
@@ -187,6 +138,7 @@
       }
     };
 
+    // TEST CONNECTION
     const testConn = async () => {
       const { error } = await supabase.from("infinity_users").select("*").limit(1);
       statusEl.textContent = error
@@ -195,3 +147,4 @@
     };
     testConn();
   </script>
+</body>
