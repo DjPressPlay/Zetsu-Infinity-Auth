@@ -1,7 +1,3 @@
-yea ok its in netlify/functions
-/encodeInfinity.js
-
-now rewrite the html 
 
 <!DOCTYPE html>
 <html lang="en">
@@ -90,7 +86,7 @@ now rewrite the html
 
   <script type="module">
     import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-    import { buildPasswordHash } from "./encodeInfinity.js";
+    import { buildPasswordHash } from "/netlify/functions/encodeInfinity.js";
 
     const SUPABASE_URL = "https://mxjjkvudfapooaftftzp.supabase.co";
     const SUPABASE_ANON_KEY =
@@ -108,7 +104,7 @@ now rewrite the html
 
     let mode = "login";
 
-    // Switch modes
+    // SWITCH MODES
     switchMode.onclick = () => {
       mode = mode === "login" ? "signup" : "login";
       formTitle.textContent = mode === "login" ? "Sign In" : "Create Account";
@@ -121,25 +117,15 @@ now rewrite the html
       statusEl.textContent = "";
     };
 
-    // Password validation
+    // PASSWORD VALIDATION
     function validPassword(pwd) {
-      const rules = [/.{6,}/,/[A-Z]/,/[a-z]/,[0-9]/,/[^A-Za-z0-9]/];
+      const rules = [
+        /.{6,}/, /[A-Z]/, /[a-z]/, /[0-9]/, /[^A-Za-z0-9]/
+      ];
       return rules.every(r => r.test(pwd));
     }
 
-    // Local encoder (no network)
-    async function getPasswordHash(password) {
-      try {
-        const password_hash = await buildPasswordHash(password);
-        if (!password_hash) throw new Error("Encoding failed");
-        return password_hash;
-      } catch (err) {
-        console.error("Infinity encode failed:", err);
-        throw new Error("Infinity encoder error");
-      }
-    }
-
-    // Submit
+    // SUBMIT BUTTON
     submitBtn.onclick = async () => {
       const email = emailInput.value.trim();
       const rawPassword = passInput.value.trim();
@@ -157,10 +143,19 @@ now rewrite the html
 
       statusEl.textContent = "Encoding password...";
 
+      // ---- Infinity Encode ----
+      let password_hash;
       try {
-        const password_hash = await getPasswordHash(rawPassword);
-        statusEl.textContent = "Connecting...";
+        password_hash = await buildPasswordHash(rawPassword);
+      } catch (err) {
+        statusEl.textContent = "⚠️ Encoder failed";
+        console.error("Infinity encode failed:", err);
+        return;
+      }
 
+      statusEl.textContent = "Connecting...";
+
+      try {
         let result;
         if (mode === "signup") {
           result = await supabase.auth.signUp({
@@ -168,10 +163,7 @@ now rewrite the html
             password: password_hash,
             options: {
               emailRedirectTo: window.location.origin,
-              data: {
-                display_name: displayName,
-                created_via: "ZTAB_AUTH_v0.3"
-              },
+              data: { display_name: displayName, created_via: "ZTAB_AUTH_v0.3" },
             },
           });
 
@@ -190,6 +182,7 @@ now rewrite the html
 
           statusEl.textContent = `✅ Account created for ${displayName || user.email}`;
           console.log("New user synced:", user);
+
         } else {
           result = await supabase.auth.signInWithPassword({
             email,
@@ -201,18 +194,21 @@ now rewrite the html
         }
 
         localStorage.setItem("ztab_user", JSON.stringify(result.data.user));
+
       } catch (err) {
         console.error(err);
         statusEl.textContent = "⚠️ " + err.message;
       }
     };
 
-    // Connection check
-    (async () => {
+    // TEST CONNECTION
+    const testConn = async () => {
       const { error } = await supabase.from("infinity_users").select("*").limit(1);
       statusEl.textContent = error
         ? "❌ Supabase not reachable"
         : "🟢 Connected to Supabase";
-    })();
+    };
+    testConn();
   </script>
 </body>
+
