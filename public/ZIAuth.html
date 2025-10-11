@@ -1,66 +1,47 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <title>ZTAB Auth</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta charset="UTF-8">
+  <title>ZTAB — Auth v0.1</title>
   <style>
     body {
-      background: #0a0a0a;
-      color: #e0e0e0;
-      font-family: "Inter", sans-serif;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      height: 100vh;
       margin: 0;
+      font-family: "Inter", sans-serif;
+      background: #0d0d0f;
+      color: #eaeaea;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
     }
     .auth-card {
-      background: #111;
-      padding: 30px;
-      border-radius: 12px;
-      box-shadow: 0 0 10px #000;
-      display: flex;
-      flex-direction: column;
-      width: 320px;
+      width: 360px;
+      background: #16161a;
+      border: 1px solid #222;
+      border-radius: 14px;
+      padding: 32px;
+      box-shadow: 0 0 25px rgba(0,0,0,0.4);
+      text-align: center;
     }
-    input, button {
-      margin: 10px 0;
-      padding: 12px;
-      font-size: 14px;
-      border: none;
-      border-radius: 6px;
-      width: 100%;
+    h2 { color: #00e0ff; margin-bottom: 20px; }
+    input {
+      width: 100%; padding: 10px; margin: 8px 0;
+      border-radius: 8px; border: 1px solid #333;
+      background: #0d0d0f; color: #fff;
     }
     button {
-      background: #00e0ff;
-      color: #000;
-      cursor: pointer;
+      width: 100%; padding: 10px; margin-top: 12px;
+      border: none; border-radius: 8px;
+      background: #00e0ff; color: #000;
+      font-weight: bold; cursor: pointer;
     }
     button:hover { background: #00b5cc; }
     .switch {
-      font-size: 13px;
-      margin-top: 10px;
-      text-align: center;
-      cursor: pointer;
-      color: #aaa;
+      color: #999; font-size: 14px;
+      margin-top: 12px; cursor: pointer;
     }
-    .status {
-      margin-top: 15px;
-      font-size: 13px;
-      text-align: center;
-      color: #76ff03;
-      min-height: 18px;
-    }
+    .status { margin-top: 10px; color: #888; font-size: 13px; }
   </style>
-  <!-- ✅ Inject Netlify env vars via _headers or serverless loader -->
-  <script>
-    window.env = {
-      SUPABASE_URL: "{{SUPABASE_URL}}",
-      SUPABASE_ANON_KEY: "{{SUPABASE_ANON_KEY}}",
-      INFINITY_MAP: '{{INFINITY_MAP}}'
-    };
-  </script>
 </head>
 <body>
   <div class="auth-card">
@@ -76,9 +57,8 @@
   <script type="module">
     import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-    const SUPABASE_URL = window.env.SUPABASE_URL;
-    const SUPABASE_ANON_KEY = window.env.SUPABASE_ANON_KEY;
-    const INFINITY_MAP = JSON.parse(window.env.INFINITY_MAP || "{}");
+    const SUPABASE_URL = import.env.VITE_SUPABASE_URL;
+    const SUPABASE_ANON_KEY = import.env.VITE_SUPABASE_ANON_KEY;
 
     const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -134,11 +114,7 @@
             password,
             options: {
               emailRedirectTo: window.location.origin,
-              data: {
-                display_name: displayName,
-                created_via: "ZTAB_AUTH_v0.2",
-                encoded: INFINITY_MAP[password] || null
-              }
+              data: { display_name: displayName, created_via: "ZTAB_AUTH_v0.2" },
             },
           });
 
@@ -150,7 +126,6 @@
             email: user.email,
             display_name: displayName,
             created_at: new Date().toISOString(),
-            encoded: INFINITY_MAP[password] || null
           }]);
 
           statusEl.textContent = `✅ Account created for ${displayName || user.email}`;
