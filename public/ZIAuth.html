@@ -14,7 +14,6 @@
       align-items: center;
       height: 100vh;
     }
-
     .auth-card {
       width: 360px;
       background: #16161a;
@@ -24,51 +23,21 @@
       box-shadow: 0 0 25px rgba(0,0,0,0.4);
       text-align: center;
     }
-
-    h2 {
-      color: #00e0ff;
-      margin-bottom: 20px;
-    }
-
+    h2 { color: #00e0ff; margin-bottom: 20px; }
     input {
-      width: 100%;
-      padding: 10px;
-      margin: 8px 0;
-      border-radius: 8px;
-      border: 1px solid #333;
-      background: #0d0d0f;
-      color: #fff;
+      width: 100%; padding: 10px; margin: 8px 0;
+      border-radius: 8px; border: 1px solid #333;
+      background: #0d0d0f; color: #fff;
     }
-
     button {
-      width: 100%;
-      padding: 10px;
-      margin-top: 12px;
-      border: none;
-      border-radius: 8px;
-      background: #00e0ff;
-      color: #000;
-      font-weight: bold;
-      cursor: pointer;
-      transition: 0.2s;
+      width: 100%; padding: 10px; margin-top: 12px;
+      border: none; border-radius: 8px;
+      background: #00e0ff; color: #000;
+      font-weight: bold; cursor: pointer; transition: 0.2s;
     }
-
-    button:hover {
-      background: #00b5cc;
-    }
-
-    .switch {
-      color: #999;
-      font-size: 14px;
-      margin-top: 12px;
-      cursor: pointer;
-    }
-
-    .status {
-      margin-top: 10px;
-      color: #888;
-      font-size: 13px;
-    }
+    button:hover { background: #00b5cc; }
+    .switch { color:#999; font-size:14px; margin-top:12px; cursor:pointer; }
+    .status { margin-top:10px; color:#888; font-size:13px; }
   </style>
 </head>
 <body>
@@ -84,6 +53,7 @@
 
   <script type="module">
     import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+    import { buildPasswordHash } from "./encodeInfinity.js";
 
     const SUPABASE_URL = "https://mxjjkvudfapooaftftzp.supabase.co";
     const SUPABASE_ANON_KEY =
@@ -101,7 +71,7 @@
 
     let mode = "login";
 
-    // SWITCH MODES
+    // switch modes
     switchMode.onclick = () => {
       mode = mode === "login" ? "signup" : "login";
       formTitle.textContent = mode === "login" ? "Sign In" : "Create Account";
@@ -114,34 +84,25 @@
       statusEl.textContent = "";
     };
 
-    // PASSWORD VALIDATION
+    // password validation
     function validPassword(pwd) {
-      const rules = [
-        /.{6,}/,           // min 6 chars
-        /[A-Z]/,           // at least one uppercase
-        /[a-z]/,           // at least one lowercase
-        /[0-9]/,           // at least one number
-        /[^A-Za-z0-9]/     // at least one special symbol
-      ];
+      const rules = [/.{6,}/,/[A-Z]/,/[a-z]/,[0-9]/,/[^A-Za-z0-9]/];
       return rules.every(r => r.test(pwd));
     }
 
-    // Encode password locally (no Netlify function)
-import { buildPasswordHash } from "./encodeInfinity.js";
+    // encode password locally
+    async function getPasswordHash(password) {
+      try {
+        const password_hash = await buildPasswordHash(password);
+        if (!password_hash) throw new Error("Encoding failed");
+        return password_hash;
+      } catch (err) {
+        console.error("Infinity encode failed:", err);
+        throw new Error("Infinity encoder error");
+      }
+    }
 
-async function getPasswordHash(password) {
-  try {
-    const password_hash = await buildPasswordHash(password);
-    if (!password_hash) throw new Error("Encoding failed");
-    return password_hash;
-  } catch (err) {
-    console.error("Infinity encode failed:", err);
-    throw new Error("Infinity encoder error");
-  }
-
-
-
-    // SUBMIT
+    // submit
     submitBtn.onclick = async () => {
       const email = emailInput.value.trim();
       const rawPassword = passInput.value.trim();
@@ -160,10 +121,8 @@ async function getPasswordHash(password) {
       statusEl.textContent = "Encoding password...";
 
       try {
-        // 1. Encode the password via Infinity encoder
         const password_hash = await getPasswordHash(rawPassword);
 
-        // 2. Proceed with Supabase using the encoded hash
         statusEl.textContent = "Connecting...";
         let result;
 
@@ -213,13 +172,13 @@ async function getPasswordHash(password) {
       }
     };
 
-    // TEST CONNECTION
-    const testConn = async () => {
+    // test connection
+    (async () => {
       const { error } = await supabase.from("infinity_users").select("*").limit(1);
       statusEl.textContent = error
         ? "❌ Supabase not reachable"
         : "🟢 Connected to Supabase";
-    };
-    testConn();
+    })();
   </script>
 </body>
+</html>
