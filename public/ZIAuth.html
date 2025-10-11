@@ -126,18 +126,20 @@
       return rules.every(r => r.test(pwd));
     }
 
-    // Encode password through Netlify function
-    async function getPasswordHash(password) {
-      const res = await fetch("/.netlify/functions/encodeInfinity", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password })
-      });
-      if (!res.ok) throw new Error("Infinity encoder failed");
-      const data = await res.json();
-      if (!data.password_hash) throw new Error("Encoder response invalid");
-      return data.password_hash;
-    }
+    // Encode password locally (no Netlify function)
+import { buildPasswordHash } from "./encodeInfinity.js";
+
+async function getPasswordHash(password) {
+  try {
+    const password_hash = await buildPasswordHash(password);
+    if (!password_hash) throw new Error("Encoding failed");
+    return password_hash;
+  } catch (err) {
+    console.error("Infinity encode failed:", err);
+    throw new Error("Infinity encoder error");
+  }
+}
+
 
     // SUBMIT
     submitBtn.onclick = async () => {
