@@ -2,6 +2,11 @@
 // Infinity password encoder module
 // Generates and verifies password_hash values — no network, no Supabase.
 
+// encodeInfinity.js
+// Infinity password encoder — server-side, Node compatible
+
+const crypto = require("crypto");
+
 const glyphToChar = {
   "—": "A", "\\": "B", "|": "C", "/": "D", "=": "E",
   "— —": "F", "— \\": "G", "— |": "H", "— /": "I", "— — —": "J",
@@ -13,13 +18,8 @@ const glyphToChar = {
 const charToGlyph = {};
 for (const [g, c] of Object.entries(glyphToChar)) charToGlyph[c] = g;
 
-/* ---------- core tools ---------- */
-async function sha256Hex(text) {
-  const data = new TextEncoder().encode(String(text));
-  const buf = await crypto.subtle.digest("SHA-256", data);
-  return Array.from(new Uint8Array(buf))
-    .map(b => b.toString(16).padStart(2, "0"))
-    .join("");
+function sha256Hex(text) {
+  return crypto.createHash("sha256").update(String(text)).digest("hex");
 }
 
 function encodeInfinity(text) {
@@ -48,26 +48,36 @@ function decodeInfinity(sentence) {
   return out.toLowerCase();
 }
 
-/* ---------- exported logic ---------- */
-// buildPasswordHash: full encode + verify cycle
 async function buildPasswordHash(rawPassword) {
-  const hex = await sha256Hex(rawPassword);
+  const hex = sha256Hex(rawPassword);
   const encoded = encodeInfinity(hex);
   const compact = encoded.replace(/\s+/g, "");
   const decoded = decodeInfinity(encoded);
   if (decoded !== hex) throw new Error("Infinity verification failed");
-  return compact;  // verified password_hash
+  return compact;
 }
 
-// verifyPasswordHash: confirm stored hash matches new input
-async function verifyPasswordHash(rawPassword, storedHash) {
-  const testHash = await buildPasswordHash(rawPassword);
-  return testHash === storedHash;
-}
+exports.handler = async (event) => {
+  try {
+    const { password } = JSON.parse(event.body || "{}");
+    if (!password) {
+      return {
+        statusCode: 400,
+        body: JSON.stringify({ error: "Missing password" }),
+      };
+    }
 
-/* ---------- exports ---------- */
-if (typeof window !== "undefined") {
-  window.buildPasswordHash = buildPasswordHash;
-  window.verifyPasswordHash = verifyPasswordHash;
-}
-export { buildPasswordHash, verifyPasswordHash };
+    const password_hash = await buildPasswordHash(password);
+
+    return {
+      statusCode: 200,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password_hash }),
+    };
+  } catch (err) {
+    return {
+      statusCode: 500,
+      body: JSON.stringify({ error: err.message }),
+    };
+  }
+};
