@@ -85,12 +85,14 @@
   <script type="module">
     import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+    // --- Supabase config ---
     const SUPABASE_URL = "https://mxjjkvudfapooaftftzp.supabase.co";
     const SUPABASE_ANON_KEY =
       "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14amprdnVkZmFwb29hZnRmdHpwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTg4ODM4NTgsImV4cCI6MjA3NDQ1OTg1OH0.G_IM7FeD9tihLLLPCSJMyMP_hoPpVHPv_-kqoO3ocRE";
 
     const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+    // --- Elements ---
     const emailInput = document.getElementById("email");
     const passInput = document.getElementById("password");
     const nameInput = document.getElementById("display-name");
@@ -101,7 +103,7 @@
 
     let mode = "login";
 
-    // ========== SHA-256 HASH FUNCTION ==========
+    // --- SHA-256 HASH FUNCTION ---
     async function hashPassword(password) {
       const encoder = new TextEncoder();
       const data = encoder.encode(password);
@@ -110,7 +112,7 @@
       return hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
     }
 
-    // SWITCH MODES
+    // --- Mode Switch ---
     switchMode.onclick = () => {
       mode = mode === "login" ? "signup" : "login";
       formTitle.textContent = mode === "login" ? "Sign In" : "Create Account";
@@ -123,19 +125,19 @@
       statusEl.textContent = "";
     };
 
-    // PASSWORD VALIDATION
+    // --- Password Validation ---
     function validPassword(pwd) {
       const rules = [
-        /.{6,}/,
-        /[A-Z]/,
-        /[a-z]/,
-        /[0-9]/,
-        /[^A-Za-z0-9]/,
+        /.{6,}/,    // min 6 chars
+        /[A-Z]/,    // uppercase
+        /[a-z]/,    // lowercase
+        /[0-9]/,    // number
+        /[^A-Za-z0-9]/ // special
       ];
       return rules.every(r => r.test(pwd));
     }
 
-    // SUBMIT HANDLER
+    // --- Form Submit ---
     submitBtn.onclick = async () => {
       const email = emailInput.value.trim();
       const password = passInput.value.trim();
@@ -152,15 +154,13 @@
       }
 
       statusEl.textContent = "Encoding password...";
-
-      // Hash password BEFORE Supabase
-      const hashedPassword = await hashPassword(password);
-
+      const hashedPassword = await hashPassword(password); // hash first
       statusEl.textContent = "Connecting...";
 
       try {
         let result;
         if (mode === "signup") {
+          // --- Signup flow ---
           result = await supabase.auth.signUp({
             email,
             password: hashedPassword,
@@ -173,10 +173,12 @@
           if (result.error) throw result.error;
           const user = result.data.user;
 
+          // --- Store in infinity_users with password_hash ---
           await supabase.from("infinity_users").insert([
             {
               id: user.id,
               email: user.email,
+              password_hash: hashedPassword,  // ✅ store hashed password
               display_name: displayName,
               created_at: new Date().toISOString(),
             },
@@ -186,7 +188,12 @@
           console.log("New user synced:", user);
 
         } else {
-          result = await supabase.auth.signInWithPassword({ email, password: hashedPassword });
+          // --- Login flow ---
+          result = await supabase.auth.signInWithPassword({
+            email,
+            password: hashedPassword,
+          });
+
           if (result.error) throw result.error;
           statusEl.textContent = `✅ Logged in as ${result.data.user.email}`;
           console.log("Logged in:", result.data.user);
@@ -200,7 +207,7 @@
       }
     };
 
-    // TEST CONNECTION
+    // --- Test Connection ---
     const testConn = async () => {
       const { error } = await supabase.from("infinity_users").select("*").limit(1);
       statusEl.textContent = error
