@@ -14,7 +14,6 @@
       align-items: center;
       height: 100vh;
     }
-
     .auth-card {
       width: 360px;
       background: #16161a;
@@ -24,55 +23,28 @@
       box-shadow: 0 0 25px rgba(0,0,0,0.4);
       text-align: center;
     }
-
-    h2 {
-      color: #00e0ff;
-      margin-bottom: 20px;
-    }
-
+    h2 { color: #00e0ff; margin-bottom: 20px; }
     input {
-      width: 100%;
-      padding: 10px;
-      margin: 8px 0;
-      border-radius: 8px;
-      border: 1px solid #333;
-      background: #0d0d0f;
-      color: #fff;
+      width: 100%; padding: 10px; margin: 8px 0;
+      border-radius: 8px; border: 1px solid #333;
+      background: #0d0d0f; color: #fff;
     }
-
     button {
-      width: 100%;
-      padding: 10px;
-      margin-top: 12px;
-      border: none;
-      border-radius: 8px;
-      background: #00e0ff;
-      color: #000;
-      font-weight: bold;
-      cursor: pointer;
-      transition: 0.2s;
+      width: 100%; padding: 10px; margin-top: 12px;
+      border: none; border-radius: 8px;
+      background: #00e0ff; color: #000;
+      font-weight: bold; cursor: pointer;
     }
-
-    button:hover {
-      background: #00b5cc;
-    }
-
+    button:hover { background: #00b5cc; }
     .switch {
-      color: #999;
-      font-size: 14px;
-      margin-top: 12px;
-      cursor: pointer;
+      color: #999; font-size: 14px;
+      margin-top: 12px; cursor: pointer;
     }
-
-    .status {
-      margin-top: 10px;
-      color: #888;
-      font-size: 13px;
-    }
+    .status { margin-top: 10px; color: #888; font-size: 13px; }
   </style>
 </head>
 <body>
-    <div class="auth-card">
+  <div class="auth-card">
     <h2 id="form-title">Sign In</h2>
     <input type="text" id="display-name" placeholder="Display Name" style="display:none;" />
     <input type="email" id="email" placeholder="Email" />
@@ -85,9 +57,8 @@
   <script type="module">
     import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-    const SUPABASE_URL = "https://mxjjkvudfapooaftftzp.supabase.co";
-    const SUPABASE_ANON_KEY =
-      "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14amprdnVkZmFwb29hZnRmdHpwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTg4ODM4NTgsImV4cCI6MjA3NDQ1OTg1OH0.G_IM7FeD9tihLLLPCSJMyMP_hoPpVHPv_-kqoO3ocRE";
+    const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+    const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
     const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -101,7 +72,6 @@
 
     let mode = "login";
 
-    // SWITCH MODES
     switchMode.onclick = () => {
       mode = mode === "login" ? "signup" : "login";
       formTitle.textContent = mode === "login" ? "Sign In" : "Create Account";
@@ -114,19 +84,11 @@
       statusEl.textContent = "";
     };
 
-    // PASSWORD VALIDATION
     function validPassword(pwd) {
-      const rules = [
-        /.{6,}/,           // min 6 chars
-        /[A-Z]/,           // at least one uppercase
-        /[a-z]/,           // at least one lowercase
-        /[0-9]/,           // at least one number
-        /[^A-Za-z0-9]/     // at least one special symbol
-      ];
+      const rules = [/.{6,}/, /[A-Z]/, /[a-z]/, /[0-9]/, /[^A-Za-z0-9]/];
       return rules.every(r => r.test(pwd));
     }
 
-    // SUBMIT
     submitBtn.onclick = async () => {
       const email = emailInput.value.trim();
       const password = passInput.value.trim();
@@ -138,7 +100,7 @@
       }
 
       if (mode === "signup" && !validPassword(password)) {
-        alert("Password must include uppercase, lowercase, number, special symbol, and be at least 6 characters.");
+        alert("Password must include uppercase, lowercase, number, symbol, and be at least 6 characters.");
         return;
       }
 
@@ -159,14 +121,12 @@
           if (result.error) throw result.error;
           const user = result.data.user;
 
-          await supabase.from("infinity_users").insert([
-            {
-              id: user.id,
-              email: user.email,
-              display_name: displayName,
-              created_at: new Date().toISOString(),
-            },
-          ]);
+          await supabase.from("infinity_users").insert([{
+            id: user.id,
+            email: user.email,
+            display_name: displayName,
+            created_at: new Date().toISOString(),
+          }]);
 
           statusEl.textContent = `✅ Account created for ${displayName || user.email}`;
           console.log("New user synced:", user);
@@ -194,3 +154,5 @@
     };
     testConn();
   </script>
+</body>
+</html>
