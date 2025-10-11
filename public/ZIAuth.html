@@ -1,3 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>ZTAB — Auth v0.1</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: "Inter", sans-serif;
+      background: #0d0d0f;
+      color: #eaeaea;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+
+    .auth-card {
+      width: 360px;
+      background: #16161a;
+      border: 1px solid #222;
+      border-radius: 14px;
+      padding: 32px;
+      box-shadow: 0 0 25px rgba(0,0,0,0.4);
+      text-align: center;
+    }
+
+    h2 {
+      color: #00e0ff;
+      margin-bottom: 20px;
+    }
+
+    input {
+      width: 100%;
+      padding: 10px;
+      margin: 8px 0;
+      border-radius: 8px;
+      border: 1px solid #333;
+      background: #0d0d0f;
+      color: #fff;
+    }
+
+    button {
+      width: 100%;
+      padding: 10px;
+      margin-top: 12px;
+      border: none;
+      border-radius: 8px;
+      background: #00e0ff;
+      color: #000;
+      font-weight: bold;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    button:hover {
+      background: #00b5cc;
+    }
+
+    .switch {
+      color: #999;
+      font-size: 14px;
+      margin-top: 12px;
+      cursor: pointer;
+    }
+
+    .status {
+      margin-top: 10px;
+      color: #888;
+      font-size: 13px;
+    }
+  </style>
+</head>
 <body>
   <div class="auth-card">
     <h2 id="form-title">Sign In</h2>
