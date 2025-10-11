@@ -84,14 +84,17 @@
     <div class="status" id="status"></div>
   </div>
 
-  <script type="module">
-    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-    import { buildPasswordHash } from "./encodeInfinity.js";
+  <!-- Infinity encoder loads FIRST -->
+  <script src="encodeInfinity.js"></script>
+
+  <!-- Main Auth Logic -->
+  <script>
     const SUPABASE_URL = "https://mxjjkvudfapooaftftzp.supabase.co";
     const SUPABASE_ANON_KEY =
       "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im14amprdnVkZmFwb29hZnRmdHpwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTg4ODM4NTgsImV4cCI6MjA3NDQ1OTg1OH0.G_IM7FeD9tihLLLPCSJMyMP_hoPpVHPv_-kqoO3ocRE";
 
-    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const { createClient } = supabase;
+    const supa = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     const emailInput = document.getElementById("email");
     const passInput = document.getElementById("password");
@@ -118,13 +121,11 @@
 
     // PASSWORD VALIDATION
     function validPassword(pwd) {
-      const rules = [
-        /.{6,}/, /[A-Z]/, /[a-z]/, /[0-9]/, /[^A-Za-z0-9]/
-      ];
+      const rules = [/.{6,}/, /[A-Z]/, /[a-z]/, /[0-9]/, /[^A-Za-z0-9]/];
       return rules.every(r => r.test(pwd));
     }
 
-    // SUBMIT BUTTON
+    // SUBMIT
     submitBtn.onclick = async () => {
       const email = emailInput.value.trim();
       const rawPassword = passInput.value.trim();
@@ -141,23 +142,21 @@
       }
 
       statusEl.textContent = "Encoding password...";
-
-      // ---- Infinity Encode ----
       let password_hash;
+
       try {
-        password_hash = await buildPasswordHash(rawPassword);
+        password_hash = await buildPasswordHash(rawPassword); // from encodeInfinity.js
       } catch (err) {
+        console.error("Encoder failed:", err);
         statusEl.textContent = "⚠️ Encoder failed";
-        console.error("Infinity encode failed:", err);
         return;
       }
 
       statusEl.textContent = "Connecting...";
-
       try {
         let result;
         if (mode === "signup") {
-          result = await supabase.auth.signUp({
+          result = await supa.auth.signUp({
             email,
             password: password_hash,
             options: {
@@ -169,31 +168,22 @@
           if (result.error) throw result.error;
           const user = result.data.user;
 
-          await supabase.from("infinity_users").insert([
-            {
-              id: user.id,
-              email: user.email,
-              display_name: displayName,
-              password_hash,
-              created_at: new Date().toISOString(),
-            },
-          ]);
+          await supa.from("infinity_users").insert([{
+            id: user.id,
+            email: user.email,
+            display_name: displayName,
+            password_hash,
+            created_at: new Date().toISOString(),
+          }]);
 
           statusEl.textContent = `✅ Account created for ${displayName || user.email}`;
-          console.log("New user synced:", user);
-
         } else {
-          result = await supabase.auth.signInWithPassword({
-            email,
-            password: password_hash,
-          });
+          result = await supa.auth.signInWithPassword({ email, password: password_hash });
           if (result.error) throw result.error;
           statusEl.textContent = `✅ Logged in as ${result.data.user.email}`;
-          console.log("Logged in:", result.data.user);
         }
 
         localStorage.setItem("ztab_user", JSON.stringify(result.data.user));
-
       } catch (err) {
         console.error(err);
         statusEl.textContent = "⚠️ " + err.message;
@@ -201,13 +191,16 @@
     };
 
     // TEST CONNECTION
-    const testConn = async () => {
-      const { error } = await supabase.from("infinity_users").select("*").limit(1);
+    (async () => {
+      const { error } = await supa.from("infinity_users").select("*").limit(1);
       statusEl.textContent = error
         ? "❌ Supabase not reachable"
         : "🟢 Connected to Supabase";
-    };
-    testConn();
+    })();
   </script>
+
+  <!-- Supabase SDK (must load after logic if not imported as module) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </body>
+
 
