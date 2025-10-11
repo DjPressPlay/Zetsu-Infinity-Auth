@@ -1,8 +1,3 @@
-yea ok its in netlify/functions
-/encodeInfinity.js
-
-now rewrite the html 
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -20,7 +15,6 @@ now rewrite the html
       height: 100vh;
     }
 
-    
     .auth-card {
       width: 360px;
       background: #16161a;
@@ -78,7 +72,7 @@ now rewrite the html
   </style>
 </head>
 <body>
-    <div class="auth-card">
+  <div class="auth-card">
     <h2 id="form-title">Sign In</h2>
     <input type="text" id="display-name" placeholder="Display Name" style="display:none;" />
     <input type="email" id="email" placeholder="Email" />
@@ -107,6 +101,15 @@ now rewrite the html
 
     let mode = "login";
 
+    // ========== SHA-256 HASH FUNCTION ==========
+    async function hashPassword(password) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(password);
+      const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
     // SWITCH MODES
     switchMode.onclick = () => {
       mode = mode === "login" ? "signup" : "login";
@@ -123,16 +126,16 @@ now rewrite the html
     // PASSWORD VALIDATION
     function validPassword(pwd) {
       const rules = [
-        /.{6,}/,           // min 6 chars
-        /[A-Z]/,           // at least one uppercase
-        /[a-z]/,           // at least one lowercase
-        /[0-9]/,           // at least one number
-        /[^A-Za-z0-9]/     // at least one special symbol
+        /.{6,}/,
+        /[A-Z]/,
+        /[a-z]/,
+        /[0-9]/,
+        /[^A-Za-z0-9]/,
       ];
       return rules.every(r => r.test(pwd));
     }
 
-    // SUBMIT
+    // SUBMIT HANDLER
     submitBtn.onclick = async () => {
       const email = emailInput.value.trim();
       const password = passInput.value.trim();
@@ -148,6 +151,11 @@ now rewrite the html
         return;
       }
 
+      statusEl.textContent = "Encoding password...";
+
+      // Hash password BEFORE Supabase
+      const hashedPassword = await hashPassword(password);
+
       statusEl.textContent = "Connecting...";
 
       try {
@@ -155,7 +163,7 @@ now rewrite the html
         if (mode === "signup") {
           result = await supabase.auth.signUp({
             email,
-            password,
+            password: hashedPassword,
             options: {
               emailRedirectTo: window.location.origin,
               data: { display_name: displayName, created_via: "ZTAB_AUTH_v0.2" },
@@ -178,7 +186,7 @@ now rewrite the html
           console.log("New user synced:", user);
 
         } else {
-          result = await supabase.auth.signInWithPassword({ email, password });
+          result = await supabase.auth.signInWithPassword({ email, password: hashedPassword });
           if (result.error) throw result.error;
           statusEl.textContent = `✅ Logged in as ${result.data.user.email}`;
           console.log("Logged in:", result.data.user);
@@ -192,6 +200,7 @@ now rewrite the html
       }
     };
 
+    // TEST CONNECTION
     const testConn = async () => {
       const { error } = await supabase.from("infinity_users").select("*").limit(1);
       statusEl.textContent = error
@@ -200,3 +209,5 @@ now rewrite the html
     };
     testConn();
   </script>
+</body>
+</html>
