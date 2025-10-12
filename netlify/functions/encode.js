@@ -1,5 +1,5 @@
 // encode.js
-// Infinity Password Encoder (ZTAB Auth)
+// Infinity Password Encoder + Supabase Writer (ZTAB Auth)
 
 // ===== Glyph Maps =====
 const glyphToChar = {
@@ -8,8 +8,7 @@ const glyphToChar = {
   "— — \\": "K", "— — |": "L", "— — /": "M", "| |": "N", "| —": "O",
   "| \\": "P", "| /": "Q", "| | |": "R", "\\ — —": "S", "\\ | \\": "T",
   "\\ | /": "U", "/ | \\": "V", "/ / /": "W", "\\ \\ \\": "X",
-  "/ / |": "Y", "\\ \\ |": "Z",
-  "0": "0", "1": "1", "2": "2", "3": "3",
+  "/ / |": "Y", "\\ \\ |": "Z", "0": "0", "1": "1", "2": "2", "3": "3",
   "4": "4", "5": "5", "6": "6", "7": "7",
   "8": "8", "9": "9"
 };
@@ -17,7 +16,7 @@ const glyphToChar = {
 const charToGlyph = {};
 for (const [g, c] of Object.entries(glyphToChar)) charToGlyph[c] = g;
 
-// ===== Pure JS SHA-256 =====
+// ===== SHA-256 Function =====
 function sha256Hex(ascii) {
   const rightRotate = (value, amount) => (value >>> amount) | (value << (32 - amount));
   const maxWord = 2 ** 32;
@@ -88,7 +87,7 @@ function sha256Hex(ascii) {
   return result;
 }
 
-// ===== Infinity Encoder =====
+// ===== Infinity Glyph Logic =====
 function encodeInfinity(text) {
   const up = String(text).toUpperCase();
   return `<\n${[...up].map(ch => charToGlyph[ch] || ch).join(" ")}\n>`;
@@ -115,7 +114,7 @@ function decodeInfinity(sentence) {
   return out.toLowerCase();
 }
 
-// ===== Core Builder =====
+// ===== Build Final Glyph Hash =====
 async function buildPasswordHash(rawPassword) {
   const hex = sha256Hex(rawPassword);
   const encoded = encodeInfinity(hex);
@@ -125,29 +124,42 @@ async function buildPasswordHash(rawPassword) {
   return compact;
 }
 
-// ===== Netlify Handler (REWRITTEN ONLY THIS) =====
+// ===== Supabase Client =====
+const { createClient } = require("@supabase/supabase-js");
+const supabase = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE
+);
+
+// ===== Netlify Handler =====
 exports.handler = async (event) => {
   try {
-    const { password } = JSON.parse(event.body || "{}");
+    const { password, email, display_name } = JSON.parse(event.body || "{}");
 
-    if (!password || typeof password !== "string" || password.trim() === "") {
-      return {
-        statusCode: 400,
-        body: JSON.stringify({ error: "Missing password" }),
-      };
-    }
+    if (!password || typeof password !== "string" || password.trim() === "")
+      return { statusCode: 400, body: JSON.stringify({ error: "Missing password" }) };
+    if (!email || typeof email !== "string" || email.trim() === "")
+      return { statusCode: 400, body: JSON.stringify({ error: "Missing email" }) };
 
     const encoded = await buildPasswordHash(password.trim());
+
+    const { error } = await supabase.from("infinity_users").insert([{
+      email,
+      ENCODE: encoded,
+      ...(display_name ? { display_name } : {})
+    }]);
+
+    if (error) throw error;
 
     return {
       statusCode: 200,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ encoded }),
+      body: JSON.stringify({ encoded })
     };
   } catch (err) {
     return {
       statusCode: 500,
-      body: JSON.stringify({ error: err.message }),
+      body: JSON.stringify({ error: err.message })
     };
   }
 };
