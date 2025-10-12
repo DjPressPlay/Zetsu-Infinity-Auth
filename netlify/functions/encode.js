@@ -1,6 +1,14 @@
 // encode.js
 // Infinity Password Encoder + Supabase Writer (ZTAB Auth)
 
+const { createClient } = require("@supabase/supabase-js");
+
+// 🔐 Supabase client — uses Netlify environment vars (set via Netlify UI or .env)
+const supabase = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE
+);
+
 // ===== Glyph Maps =====
 const glyphToChar = {
   "—": "A", "\\": "B", "|": "C", "/": "D", "=": "E",
@@ -8,7 +16,8 @@ const glyphToChar = {
   "— — \\": "K", "— — |": "L", "— — /": "M", "| |": "N", "| —": "O",
   "| \\": "P", "| /": "Q", "| | |": "R", "\\ — —": "S", "\\ | \\": "T",
   "\\ | /": "U", "/ | \\": "V", "/ / /": "W", "\\ \\ \\": "X",
-  "/ / |": "Y", "\\ \\ |": "Z", "0": "0", "1": "1", "2": "2", "3": "3",
+  "/ / |": "Y", "\\ \\ |": "Z",
+  "0": "0", "1": "1", "2": "2", "3": "3",
   "4": "4", "5": "5", "6": "6", "7": "7",
   "8": "8", "9": "9"
 };
@@ -16,16 +25,12 @@ const glyphToChar = {
 const charToGlyph = {};
 for (const [g, c] of Object.entries(glyphToChar)) charToGlyph[c] = g;
 
-// ===== SHA-256 Function =====
+// ===== SHA-256 =====
 function sha256Hex(ascii) {
-  const rightRotate = (value, amount) => (value >>> amount) | (value << (32 - amount));
+  const rightRotate = (v, a) => (v >>> a) | (v << (32 - a));
   const maxWord = 2 ** 32;
-  let result = "";
-
-  const words = [];
-  const asciiBitLength = ascii.length * 8;
-  const hash = [];
-  const k = [];
+  let result = "", words = [], asciiBitLength = ascii.length * 8;
+  const hash = [], k = [];
   let primeCounter = 0;
 
   const isPrime = n => {
@@ -36,7 +41,7 @@ function sha256Hex(ascii) {
 
   for (let candidate = 2; primeCounter < 64; candidate++) {
     if (isPrime(candidate)) {
-      if (primeCounter < 8) hash[primeCounter] = frac(Math.pow(candidate, 1 / 2));
+      if (primeCounter < 8) hash[primeCounter] = frac(Math.pow(candidate, 0.5));
       k[primeCounter++] = frac(Math.pow(candidate, 1 / 3));
     }
   }
@@ -53,7 +58,6 @@ function sha256Hex(ascii) {
   for (let j = 0; j < words.length;) {
     const w = words.slice(j, j += 16);
     const oldHash = hash.slice();
-
     for (let i = 16; i < 64; i++) {
       const s0 = rightRotate(w[i - 15], 7) ^ rightRotate(w[i - 15], 18) ^ (w[i - 15] >>> 3);
       const s1 = rightRotate(w[i - 2], 17) ^ rightRotate(w[i - 2], 19) ^ (w[i - 2] >>> 10);
@@ -62,12 +66,12 @@ function sha256Hex(ascii) {
 
     let [a, b, c, d, e, f, g, h] = hash;
     for (let i = 0; i < 64; i++) {
-      const s1 = rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25);
+      const S1 = rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25);
       const ch = (e & f) ^ (~e & g);
-      const temp1 = (h + s1 + ch + k[i] + w[i]) | 0;
-      const s0 = rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22);
+      const temp1 = (h + S1 + ch + k[i] + w[i]) | 0;
+      const S0 = rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22);
       const maj = (a & b) ^ (a & c) ^ (b & c);
-      const temp2 = (s0 + maj) | 0;
+      const temp2 = (S0 + maj) | 0;
 
       h = g; g = f; f = e;
       e = (d + temp1) | 0;
@@ -75,7 +79,7 @@ function sha256Hex(ascii) {
       a = (temp1 + temp2) | 0;
     }
 
-    for (let i = 0; i < 8; i++) hash[i] = (hash[i] + [a,b,c,d,e,f,g,h][i]) | 0;
+    for (let i = 0; i < 8; i++) hash[i] = (hash[i] + [a, b, c, d, e, f, g, h][i]) | 0;
   }
 
   for (let i = 0; i < 8; i++) {
@@ -87,7 +91,7 @@ function sha256Hex(ascii) {
   return result;
 }
 
-// ===== Infinity Glyph Logic =====
+// ===== Encoder Logic =====
 function encodeInfinity(text) {
   const up = String(text).toUpperCase();
   return `<\n${[...up].map(ch => charToGlyph[ch] || ch).join(" ")}\n>`;
@@ -95,9 +99,10 @@ function encodeInfinity(text) {
 
 function decodeInfinity(sentence) {
   const raw = String(sentence).replace(/^<\n?/, "").replace(/\n?>$/, "").trim();
-  const glyphs = Object.keys(glyphToChar).sort((a,b)=>b.length-a.length);
+  const glyphs = Object.keys(glyphToChar).sort((a, b) => b.length - a.length);
   let buf = raw.replace(/\s+/g, "");
   let out = "";
+
   while (buf.length) {
     let matched = false;
     for (const g of glyphs) {
@@ -109,12 +114,14 @@ function decodeInfinity(sentence) {
         break;
       }
     }
-    if (!matched) { out += buf[0]; buf = buf.slice(1); }
+    if (!matched) {
+      out += buf[0];
+      buf = buf.slice(1);
+    }
   }
   return out.toLowerCase();
 }
 
-// ===== Build Final Glyph Hash =====
 async function buildPasswordHash(rawPassword) {
   const hex = sha256Hex(rawPassword);
   const encoded = encodeInfinity(hex);
@@ -124,24 +131,19 @@ async function buildPasswordHash(rawPassword) {
   return compact;
 }
 
-// ===== Supabase Client =====
-const { createClient } = require("@supabase/supabase-js");
-const supabase = createClient(
-  process.env.SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE
-);
-
 // ===== Netlify Handler =====
 exports.handler = async (event) => {
   try {
-    const { password, email, display_name } = JSON.parse(event.body || "{}");
+    const { email, password, display_name } = JSON.parse(event.body || "{}");
 
-    if (!password || typeof password !== "string" || password.trim() === "")
-      return { statusCode: 400, body: JSON.stringify({ error: "Missing password" }) };
-    if (!email || typeof email !== "string" || email.trim() === "")
-      return { statusCode: 400, body: JSON.stringify({ error: "Missing email" }) };
+    if (!email || !password) {
+      return {
+        statusCode: 400,
+        body: JSON.stringify({ error: "Missing email or password" })
+      };
+    }
 
-    const encoded = await buildPasswordHash(password.trim());
+    const encoded = await buildPasswordHash(password);
 
     const { error } = await supabase.from("infinity_users").insert([{
       email,
