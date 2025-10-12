@@ -11,11 +11,9 @@ const glyphToChar = {
   "| \\": "P", "| /": "Q", "| | |": "R", "\\ — —": "S", "\\ | \\": "T",
   "\\ | /": "U", "/ | \\": "V", "/ / /": "W", "\\ \\ \\": "X",
   "/ / |": "Y", "\\ \\ |": "Z",
-
   "0": "0", "1": "1", "2": "2", "3": "3",
-"4": "4", "5": "5", "6": "6", "7": "7",
-"8": "8", "9": "9"
-
+  "4": "4", "5": "5", "6": "6", "7": "7",
+  "8": "8", "9": "9"
 };
 
 const charToGlyph = {};
@@ -129,18 +127,19 @@ async function buildPasswordHash(rawPassword) {
   return compact;
 }
 
-// ===== Netlify Handler =====
+// ===== Netlify Handler (REWRITTEN ONLY THIS) =====
 exports.handler = async (event) => {
   try {
     const { password } = JSON.parse(event.body || "{}");
-    if (!password) {
+
+    if (!password || typeof password !== "string" || password.trim() === "") {
       return {
         statusCode: 400,
         body: JSON.stringify({ error: "Missing password" }),
       };
     }
 
-    const encoded = await buildPasswordHash(password);
+    const encoded = await buildPasswordHash(password.trim());
 
     return {
       statusCode: 200,
