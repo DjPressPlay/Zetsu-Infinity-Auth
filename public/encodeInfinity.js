@@ -1,12 +1,9 @@
 // encode.js
-// Infinity password encoder module
-// Generates and verifies password_hash values — no network, no Supabase.
+// Infinity Password Encoder (ZTAB Auth)
+// Correct flow: RAW → SHA-256 → Infinity Encode
+// No imports, no crypto module
 
-// encodeInfinity.js
-// Infinity password encoder — server-side, Node compatible
-
-const crypto = require("crypto");
-
+// ===== Glyph Maps =====
 const glyphToChar = {
   "—": "A", "\\": "B", "|": "C", "/": "D", "=": "E",
   "— —": "F", "— \\": "G", "— |": "H", "— /": "I", "— — —": "J",
@@ -18,10 +15,84 @@ const glyphToChar = {
 const charToGlyph = {};
 for (const [g, c] of Object.entries(glyphToChar)) charToGlyph[c] = g;
 
-function sha256Hex(text) {
-  return crypto.createHash("sha256").update(String(text)).digest("hex");
+// ===== Pure JS SHA-256 =====
+// (standalone algorithm — no crypto module)
+function sha256Hex(ascii) {
+  const rightRotate = (value, amount) => (value >>> amount) | (value << (32 - amount));
+  const mathPow = Math.pow;
+  const maxWord = mathPow(2, 32);
+  let result = "";
+
+  const words = [];
+  const asciiBitLength = ascii.length * 8;
+
+  const hash = [];
+  const k = [];
+  let primeCounter = 0;
+
+  const isPrime = n => {
+    for (let i = 2, sqrtN = Math.sqrt(n); i <= sqrtN; i++) {
+      if (n % i === 0) return false;
+    }
+    return true;
+  };
+
+  const frac = n => ((n - Math.floor(n)) * maxWord) | 0;
+
+  for (let candidate = 2; primeCounter < 64; candidate++) {
+    if (isPrime(candidate)) {
+      if (primeCounter < 8) hash[primeCounter] = frac(Math.pow(candidate, 1 / 2));
+      k[primeCounter++] = frac(Math.pow(candidate, 1 / 3));
+    }
+  }
+
+  ascii += "\x80"; 
+  while ((ascii.length % 64) - 56) ascii += "\x00";
+  for (let i = 0; i < ascii.length; i++) {
+    const j = ascii.charCodeAt(i);
+    words[i >> 2] |= j << ((3 - i) % 4) * 8;
+  }
+  words.push((asciiBitLength / maxWord) | 0);
+  words.push(asciiBitLength);
+
+  for (let j = 0; j < words.length;) {
+    const w = words.slice(j, j += 16);
+    const oldHash = hash.slice();
+
+    for (let i = 16; i < 64; i++) {
+      const s0 = rightRotate(w[i - 15], 7) ^ rightRotate(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rightRotate(w[i - 2], 17) ^ rightRotate(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+    }
+
+    let [a, b, c, d, e, f, g, h] = hash;
+    for (let i = 0; i < 64; i++) {
+      const s1 = rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25);
+      const ch = (e & f) ^ (~e & g);
+      const temp1 = (h + s1 + ch + k[i] + w[i]) | 0;
+      const s0 = rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const temp2 = (s0 + maj) | 0;
+
+      h = g; g = f; f = e;
+      e = (d + temp1) | 0;
+      d = c; c = b; b = a;
+      a = (temp1 + temp2) | 0;
+    }
+
+    for (let i = 0; i < 8; i++) hash[i] = (hash[i] + [a,b,c,d,e,f,g,h][i]) | 0;
+  }
+
+  for (let i = 0; i < 8; i++) {
+    for (let j = 3; j + 1; j--) {
+      const b = (hash[i] >> (j * 8)) & 255;
+      result += (b < 16 ? "0" : "") + b.toString(16);
+    }
+  }
+  return result;
 }
 
+// ===== Infinity Encoder =====
 function encodeInfinity(text) {
   const up = String(text).toUpperCase();
   return `<\n${[...up].map(ch => charToGlyph[ch] || ch).join(" ")}\n>`;
@@ -48,15 +119,17 @@ function decodeInfinity(sentence) {
   return out.toLowerCase();
 }
 
+// ===== Core Builder =====
 async function buildPasswordHash(rawPassword) {
-  const hex = sha256Hex(rawPassword);
-  const encoded = encodeInfinity(hex);
+  const hex = sha256Hex(rawPassword);       // step 1: SHA-256
+  const encoded = encodeInfinity(hex);      // step 2: Infinity encode
   const compact = encoded.replace(/\s+/g, "");
-  const decoded = decodeInfinity(encoded);
-  if (decoded !== hex) throw new Error("Infinity verification failed");
+  const decoded = decodeInfinity(encoded);  // sanity check
+  if (decoded !== hex.toLowerCase()) throw new Error("Infinity verification failed");
   return compact;
 }
 
+// ===== Netlify Handler =====
 exports.handler = async (event) => {
   try {
     const { password } = JSON.parse(event.body || "{}");
