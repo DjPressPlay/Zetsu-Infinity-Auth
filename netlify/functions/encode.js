@@ -1,7 +1,5 @@
 // encode.js
 // Infinity Password Encoder (ZTAB Auth)
-// Correct flow: RAW → SHA-256 → Infinity Encode
-// No imports, no crypto module
 
 // ===== Glyph Maps =====
 const glyphToChar = {
