@@ -338,6 +338,11 @@
             <input type="email" id="email" required />
           </div>
 
+          <div class="form-group" id="displayWrap">
+            <label>Display Name</label>
+            <input type="text" id="displayName" placeholder="Optional" />
+          </div>
+
           <div class="form-group">
             <label>Password</label>
             <input type="password" id="password" required />
@@ -372,143 +377,141 @@
     </div>
   </div>
 
- <script>
-  const signupBtn = document.getElementById("signupBtn");
-  const loginBtn = document.getElementById("loginBtn");
-  const confirmWrap = document.getElementById("confirmWrap");
-  const submitBtn = document.querySelector(".submit-btn");
-  const dropdown = document.getElementById("dropdownPanel");
-  const frameInner = document.getElementById("frameInner");
-  const inputs = document.querySelectorAll("input");
+<script>
+const signupBtn = document.getElementById("signupBtn");
+const loginBtn = document.getElementById("loginBtn");
+const confirmWrap = document.getElementById("confirmWrap");
+const submitBtn = document.querySelector(".submit-btn");
+const dropdown = document.getElementById("dropdownPanel");
+const frameInner = document.getElementById("frameInner");
+const inputs = document.querySelectorAll("input");
 
-  let open = false;
+let open = false;
 
-  // ===== Auto-scale meta values =====
-  document.querySelectorAll(".meta-value").forEach(v => {
-    const parentWidth = v.parentElement.offsetWidth;
-    if (v.scrollWidth > parentWidth) {
-      v.style.transform = `scale(${parentWidth / v.scrollWidth})`;
-    }
+// ===== Auto-scale meta values =====
+document.querySelectorAll(".meta-value").forEach(v => {
+  const parentWidth = v.parentElement.offsetWidth;
+  if (v.scrollWidth > parentWidth) {
+    v.style.transform = `scale(${parentWidth / v.scrollWidth})`;
+  }
+});
+
+// ===== ZTAB Clock =====
+function updateZtabTime() {
+  const now = new Date();
+  const iso = now.toISOString();
+  document.getElementById("ztab-time").textContent = `[ ${iso} ]`;
+}
+updateZtabTime();
+setInterval(updateZtabTime, 1000);
+
+// ===== Frame Pulse =====
+function pulseFrame() {
+  frameInner.classList.remove("pulse");
+  void frameInner.offsetWidth;
+  frameInner.classList.add("pulse");
+}
+
+// ===== Dropdown Toggle =====
+function togglePanel(mode) {
+  pulseFrame();
+
+  if (
+    open &&
+    ((mode === "signup" && signupBtn.classList.contains("active")) ||
+     (mode === "login" && loginBtn.classList.contains("active")))
+  ) {
+    dropdown.classList.remove("open");
+    signupBtn.classList.remove("active");
+    loginBtn.classList.remove("active");
+    open = false;
+    return;
+  }
+
+  dropdown.classList.add("open");
+  open = true;
+
+  if (mode === "signup") {
+    signupBtn.classList.add("active");
+    loginBtn.classList.remove("active");
+    confirmWrap.style.display = "block";
+    submitBtn.textContent = "Create Account";
+  }
+
+  if (mode === "login") {
+    loginBtn.classList.add("active");
+    signupBtn.classList.remove("active");
+    confirmWrap.style.display = "none";
+    submitBtn.textContent = "Log In";
+  }
+}
+
+signupBtn.onclick = () => togglePanel("signup");
+loginBtn.onclick = () => togglePanel("login");
+
+inputs.forEach(input => {
+  input.addEventListener("focus", pulseFrame);
+  input.addEventListener("input", pulseFrame);
+});
+
+// ===== Infinity Encode Function =====
+async function infinityEncode({ email, password, display_name }) {
+  const res = await fetch("/.netlify/functions/encode", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password, display_name })
   });
 
-  // ===== ZTAB Clock =====
-  function updateZtabTime() {
-    const now = new Date();
-    const iso = now.toISOString();
-    document.getElementById("ztab-time").textContent = `[ ${iso} ]`;
-  }
-  updateZtabTime();
-  setInterval(updateZtabTime, 1000);
+  if (!res.ok) throw new Error("Encoding request failed");
+  const data = await res.json();
+  return data.encoded || null;
+}
 
-  // ===== Frame Pulse =====
-  function pulseFrame() {
-    frameInner.classList.remove("pulse");
-    void frameInner.offsetWidth;
+// ===== Auth Submit =====
+document.getElementById("authForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  pulseFrame();
+
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value.trim();
+  const confirm = document.getElementById("confirmPassword").value.trim();
+  const displayName = document.getElementById("displayName").value.trim();
+  const isSignup = signupBtn.classList.contains("active");
+
+  if (isSignup && password !== confirm) {
+    submitBtn.textContent = "Passwords Don't Match";
+    setTimeout(() => {
+      submitBtn.textContent = isSignup ? "Create Account" : "Log In";
+    }, 1500);
+    return;
+  }
+
+  submitBtn.disabled = true;
+  const originalText = submitBtn.textContent;
+  submitBtn.textContent = "Charging ⚡";
+  document.querySelector(".frameType").classList.add("zapping");
+
+  try {
+    const encoded = await infinityEncode({ email, password, display_name: displayName || undefined });
+    console.log("Encoded Password:", encoded);
+
+    submitBtn.textContent = "Access Granted ✓";
     frameInner.classList.add("pulse");
+
+    const display = document.getElementById("encodedDisplay");
+    if (display) display.textContent = encoded;
+  } catch (err) {
+    console.error(err);
+    submitBtn.textContent = "Error ✕";
+  } finally {
+    document.querySelector(".frameType").classList.remove("zapping");
+    setTimeout(() => {
+      submitBtn.textContent = originalText;
+      submitBtn.disabled = false;
+    }, 1800);
   }
-
-  // ===== Dropdown Toggle =====
-  function togglePanel(mode) {
-    pulseFrame();
-
-    if (
-      open &&
-      ((mode === "signup" && signupBtn.classList.contains("active")) ||
-        (mode === "login" && loginBtn.classList.contains("active")))
-    ) {
-      dropdown.classList.remove("open");
-      signupBtn.classList.remove("active");
-      loginBtn.classList.remove("active");
-      open = false;
-      return;
-    }
-
-    dropdown.classList.add("open");
-    open = true;
-
-    if (mode === "signup") {
-      signupBtn.classList.add("active");
-      loginBtn.classList.remove("active");
-      confirmWrap.style.display = "block";
-      submitBtn.textContent = "Create Account";
-    }
-
-    if (mode === "login") {
-      loginBtn.classList.add("active");
-      signupBtn.classList.remove("active");
-      confirmWrap.style.display = "none";
-      submitBtn.textContent = "Log In";
-    }
-  }
-
-  signupBtn.onclick = () => togglePanel("signup");
-  loginBtn.onclick = () => togglePanel("login");
-
-  inputs.forEach(input => {
-    input.addEventListener("focus", pulseFrame);
-    input.addEventListener("input", pulseFrame);
-  });
-
-  // ===== Infinity Encode Function =====
-  async function infinityEncode(password) {
-    const res = await fetch("/.netlify/functions/encode", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password })
-    });
-
-    if (!res.ok) throw new Error("Encoding request failed");
-    const data = await res.json();
-    return data.encoded || null;
-  }
-
-  // ===== Auth Submit =====
-  document.getElementById("authForm").addEventListener("submit", async e => {
-    e.preventDefault();
-    pulseFrame();
-
-    const email = document.getElementById("email").value.trim();
-    const password = document.getElementById("password").value.trim();
-    const confirm = document.getElementById("confirmPassword").value.trim();
-    const isSignup = signupBtn.classList.contains("active");
-
-    if (isSignup && password !== confirm) {
-      submitBtn.textContent = "Passwords Don't Match";
-      setTimeout(() => {
-        submitBtn.textContent = isSignup ? "Create Account" : "Log In";
-      }, 1500);
-      return;
-    }
-
-    submitBtn.disabled = true;
-    const originalText = submitBtn.textContent;
-    submitBtn.textContent = "Charging ⚡";
-    document.querySelector(".frameType").classList.add("zapping");
-
-    try {
-      const encoded = await infinityEncode(password);
-      console.log("Encoded Password:", encoded);
-
-      // Visual confirmation
-      submitBtn.textContent = "Access Granted ✓";
-      frameInner.classList.add("pulse");
-
-      // Optional output display
-      const display = document.getElementById("encodedDisplay");
-      if (display) display.textContent = encoded;
-    } catch (err) {
-      console.error(err);
-      submitBtn.textContent = "Error ✕";
-    } finally {
-      document.querySelector(".frameType").classList.remove("zapping");
-      setTimeout(() => {
-        submitBtn.textContent = originalText;
-        submitBtn.disabled = false;
-      }, 1800);
-    }
-  });
+});
 </script>
-
 
 </body>
 </html>
