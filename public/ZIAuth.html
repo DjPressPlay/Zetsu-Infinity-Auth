@@ -451,7 +451,7 @@
 
   // ===== Infinity Encode Function =====
   async function infinityEncode(password) {
-    const res = await fetch("/.netlify/functions/encode.js", {
+    const res = await fetch("/netlify/functions/encode.js", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ password })
