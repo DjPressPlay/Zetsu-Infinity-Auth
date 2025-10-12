@@ -17,31 +17,26 @@ const glyphToChar = {
 "8": "8", "9": "9"
 
 };
+
 const charToGlyph = {};
 for (const [g, c] of Object.entries(glyphToChar)) charToGlyph[c] = g;
 
 // ===== Pure JS SHA-256 =====
-// (standalone algorithm — no crypto module)
 function sha256Hex(ascii) {
   const rightRotate = (value, amount) => (value >>> amount) | (value << (32 - amount));
-  const mathPow = Math.pow;
-  const maxWord = mathPow(2, 32);
+  const maxWord = 2 ** 32;
   let result = "";
 
   const words = [];
   const asciiBitLength = ascii.length * 8;
-
   const hash = [];
   const k = [];
   let primeCounter = 0;
 
   const isPrime = n => {
-    for (let i = 2, sqrtN = Math.sqrt(n); i <= sqrtN; i++) {
-      if (n % i === 0) return false;
-    }
+    for (let i = 2, sqrtN = Math.sqrt(n); i <= sqrtN; i++) if (n % i === 0) return false;
     return true;
   };
-
   const frac = n => ((n - Math.floor(n)) * maxWord) | 0;
 
   for (let candidate = 2; primeCounter < 64; candidate++) {
@@ -51,7 +46,7 @@ function sha256Hex(ascii) {
     }
   }
 
-  ascii += "\x80"; 
+  ascii += "\x80";
   while ((ascii.length % 64) - 56) ascii += "\x00";
   for (let i = 0; i < ascii.length; i++) {
     const j = ascii.charCodeAt(i);
@@ -126,10 +121,10 @@ function decodeInfinity(sentence) {
 
 // ===== Core Builder =====
 async function buildPasswordHash(rawPassword) {
-  const hex = sha256Hex(rawPassword);       // step 1: SHA-256
-  const encoded = encodeInfinity(hex);      // step 2: Infinity encode
+  const hex = sha256Hex(rawPassword);
+  const encoded = encodeInfinity(hex);
   const compact = encoded.replace(/\s+/g, "");
-  const decoded = decodeInfinity(encoded);  // sanity check
+  const decoded = decodeInfinity(encoded);
   if (decoded !== hex.toLowerCase()) throw new Error("Infinity verification failed");
   return compact;
 }
@@ -145,12 +140,12 @@ exports.handler = async (event) => {
       };
     }
 
-    const password_hash = await buildPasswordHash(password);
+    const encoded = await buildPasswordHash(password);
 
     return {
       statusCode: 200,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password_hash }),
+      body: JSON.stringify({ encoded }),
     };
   } catch (err) {
     return {
