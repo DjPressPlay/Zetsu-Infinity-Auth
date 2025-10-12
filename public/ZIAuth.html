@@ -72,34 +72,38 @@
   opacity: 1;
 }
 
-   .frameType-inner::after {
+   ./* ELECTRIC CHARGE EFFECT */
+.frameType::after {
   content: "";
   position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 50% 30%, rgba(76,201,240,0.25), transparent 70%);
+  inset: -2px;
+  border-radius: 14px;
+  pointer-events: none;
   opacity: 0;
-  transition: opacity 0.4s ease;
-  z-index: 0;
-  pointer-events: none; /* ✅ allows clicking/typing inside inputs */
+  background: conic-gradient(
+    from 0deg,
+    #00ffff,
+    #00ffcc,
+    #99ffff,
+    #00ffff,
+    #00ffcc,
+    #00ffff
+  );
+  filter: blur(8px) brightness(2);
+  mix-blend-mode: screen;
+  z-index: 3;
+  transition: opacity 0.2s ease;
 }
 
+.frameType.zapping::after {
+  opacity: 1;
+  animation: zapSpin 0.8s linear infinite;
+}
 
-    .frameType-inner.pulse::after {
-      opacity: 1;
-      animation: ztabPulse 0.6s ease-out;
-    }
-
-    @keyframes ztabPulse {
-      0% { opacity: 0.1; filter: brightness(1); }
-      40% { opacity: 0.9; filter: brightness(2); }
-      100% { opacity: 0; filter: brightness(1); }
-    }
-
-    @keyframes borderShimmer {
-      0%   { border-image-source: linear-gradient(135deg,#ff6ec4,#7873f5,#4cc9f0); }
-      50%  { border-image-source: linear-gradient(135deg,#3ef3a2,#4cc9f0,#ff6ec4); }
-      100% { border-image-source: linear-gradient(135deg,#ff6ec4,#7873f5,#4cc9f0); }
-    }
+@keyframes zapSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
 
     /* HEADER */
     .card-header {
@@ -462,6 +466,50 @@
   submitBtn.disabled = false;
 });
     
+document.getElementById("authForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  pulseFrame();
+
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value.trim();
+  const confirm = document.getElementById("confirmPassword").value.trim();
+  const isSignup = signupBtn.classList.contains("active");
+
+  if (isSignup && password !== confirm) {
+    submitBtn.textContent = "Passwords Don't Match";
+    setTimeout(() => (submitBtn.textContent = isSignup ? "Create Account" : "Log In"), 1500);
+    return;
+  }
+
+  submitBtn.disabled = true;
+  const originalText = submitBtn.textContent;
+  submitBtn.textContent = "Charging ⚡";
+  document.querySelector(".frameType").classList.add("zapping");
+
+  try {
+    const res = await fetch("/.netlify/functions/encode", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+
+    if (!res.ok) throw new Error("Network Error");
+    const data = await res.json();
+    console.log("ZTAB response:", data);
+
+    submitBtn.textContent = "Access Granted ✓";
+    frameInner.classList.add("pulse");
+  } catch (err) {
+    console.error(err);
+    submitBtn.textContent = "Error ✕";
+  } finally {
+    document.querySelector(".frameType").classList.remove("zapping");
+    setTimeout(() => {
+      submitBtn.textContent = originalText;
+      submitBtn.disabled = false;
+    }, 1800);
+  }
+});
 
   </script>
 
