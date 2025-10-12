@@ -1,161 +1,48 @@
-// encode.js
-// Infinity Password Encoder + Supabase Writer (ZTAB Auth)
-
-const { createClient } = require("@supabase/supabase-js");
-
-// 🔐 Supabase client — uses Netlify environment vars (set via Netlify UI or .env)
-const supabase = createClient(
-  process.env.SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE
-);
-
-// ===== Glyph Maps =====
-const glyphToChar = {
-  "—": "A", "\\": "B", "|": "C", "/": "D", "=": "E",
-  "— —": "F", "— \\": "G", "— |": "H", "— /": "I", "— — —": "J",
-  "— — \\": "K", "— — |": "L", "— — /": "M", "| |": "N", "| —": "O",
-  "| \\": "P", "| /": "Q", "| | |": "R", "\\ — —": "S", "\\ | \\": "T",
-  "\\ | /": "U", "/ | \\": "V", "/ / /": "W", "\\ \\ \\": "X",
-  "/ / |": "Y", "\\ \\ |": "Z",
-  "0": "0", "1": "1", "2": "2", "3": "3",
-  "4": "4", "5": "5", "6": "6", "7": "7",
-  "8": "8", "9": "9"
-};
-
-const charToGlyph = {};
-for (const [g, c] of Object.entries(glyphToChar)) charToGlyph[c] = g;
-
-// ===== SHA-256 =====
-function sha256Hex(ascii) {
-  const rightRotate = (v, a) => (v >>> a) | (v << (32 - a));
-  const maxWord = 2 ** 32;
-  let result = "", words = [], asciiBitLength = ascii.length * 8;
-  const hash = [], k = [];
-  let primeCounter = 0;
-
-  const isPrime = n => {
-    for (let i = 2, sqrtN = Math.sqrt(n); i <= sqrtN; i++) if (n % i === 0) return false;
-    return true;
-  };
-  const frac = n => ((n - Math.floor(n)) * maxWord) | 0;
-
-  for (let candidate = 2; primeCounter < 64; candidate++) {
-    if (isPrime(candidate)) {
-      if (primeCounter < 8) hash[primeCounter] = frac(Math.pow(candidate, 0.5));
-      k[primeCounter++] = frac(Math.pow(candidate, 1 / 3));
-    }
-  }
-
-  ascii += "\x80";
-  while ((ascii.length % 64) - 56) ascii += "\x00";
-  for (let i = 0; i < ascii.length; i++) {
-    const j = ascii.charCodeAt(i);
-    words[i >> 2] |= j << ((3 - i) % 4) * 8;
-  }
-  words.push((asciiBitLength / maxWord) | 0);
-  words.push(asciiBitLength);
-
-  for (let j = 0; j < words.length;) {
-    const w = words.slice(j, j += 16);
-    const oldHash = hash.slice();
-    for (let i = 16; i < 64; i++) {
-      const s0 = rightRotate(w[i - 15], 7) ^ rightRotate(w[i - 15], 18) ^ (w[i - 15] >>> 3);
-      const s1 = rightRotate(w[i - 2], 17) ^ rightRotate(w[i - 2], 19) ^ (w[i - 2] >>> 10);
-      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
-    }
-
-    let [a, b, c, d, e, f, g, h] = hash;
-    for (let i = 0; i < 64; i++) {
-      const S1 = rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25);
-      const ch = (e & f) ^ (~e & g);
-      const temp1 = (h + S1 + ch + k[i] + w[i]) | 0;
-      const S0 = rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22);
-      const maj = (a & b) ^ (a & c) ^ (b & c);
-      const temp2 = (S0 + maj) | 0;
-
-      h = g; g = f; f = e;
-      e = (d + temp1) | 0;
-      d = c; c = b; b = a;
-      a = (temp1 + temp2) | 0;
-    }
-
-    for (let i = 0; i < 8; i++) hash[i] = (hash[i] + [a, b, c, d, e, f, g, h][i]) | 0;
-  }
-
-  for (let i = 0; i < 8; i++) {
-    for (let j = 3; j + 1; j--) {
-      const b = (hash[i] >> (j * 8)) & 255;
-      result += (b < 16 ? "0" : "") + b.toString(16);
-    }
-  }
-  return result;
-}
-
-// ===== Encoder Logic =====
-function encodeInfinity(text) {
-  const up = String(text).toUpperCase();
-  return `<\n${[...up].map(ch => charToGlyph[ch] || ch).join(" ")}\n>`;
-}
-
-function decodeInfinity(sentence) {
-  const raw = String(sentence).replace(/^<\n?/, "").replace(/\n?>$/, "").trim();
-  const glyphs = Object.keys(glyphToChar).sort((a, b) => b.length - a.length);
-  let buf = raw.replace(/\s+/g, "");
-  let out = "";
-
-  while (buf.length) {
-    let matched = false;
-    for (const g of glyphs) {
-      const gs = g.replace(/\s+/g, "");
-      if (buf.startsWith(gs)) {
-        out += glyphToChar[g];
-        buf = buf.slice(gs.length);
-        matched = true;
-        break;
-      }
-    }
-    if (!matched) {
-      out += buf[0];
-      buf = buf.slice(1);
-    }
-  }
-  return out.toLowerCase();
-}
-
-async function buildPasswordHash(rawPassword) {
-  const hex = sha256Hex(rawPassword);
-  const encoded = encodeInfinity(hex);
-  const compact = encoded.replace(/\s+/g, "");
-  const decoded = decodeInfinity(encoded);
-  if (decoded !== hex.toLowerCase()) throw new Error("Infinity verification failed");
-  return compact;
-}
-
-// ===== Netlify Handler =====
 exports.handler = async (event) => {
-  try {
-    const { email, password, display_name } = JSON.parse(event.body || "{}");
+  if (event.httpMethod === "OPTIONS") return { statusCode: 204 };
+  if (event.httpMethod !== "POST") {
+    return { statusCode: 405, body: "Method Not Allowed" };
+  }
 
-    if (!email || !password) {
+  try {
+    const { password } = JSON.parse(event.body);
+    if (!password) {
       return {
         statusCode: 400,
-        body: JSON.stringify({ error: "Missing email or password" })
+        body: JSON.stringify({ error: "Missing password" })
       };
     }
 
-    const encoded = await buildPasswordHash(password);
+    // Encode password (simple base64 or use your own logic)
+    const encoded = Buffer.from(password).toString("base64");
 
-    const { error } = await supabase.from("infinity_users").insert([{
-      email,
-      ENCODE: encoded,
-      ...(display_name ? { display_name } : {})
-    }]);
+    // Supabase insert (REST API)
+    const SUPABASE_URL = process.env.SUPABASE_URL;
+    const SUPABASE_KEY = process.env.SUPABASE_KEY;
 
-    if (error) throw error;
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/infinity_users`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": SUPABASE_KEY,
+        "Authorization": `Bearer ${SUPABASE_KEY}`,
+        "Prefer": "return=minimal"
+      },
+      body: JSON.stringify({
+        encoded_password: encoded
+      })
+    });
+
+    if (!res.ok) {
+      const errorText = await res.text();
+      return {
+        statusCode: res.status,
+        body: JSON.stringify({ error: errorText })
+      };
+    }
 
     return {
       statusCode: 200,
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ encoded })
     };
   } catch (err) {
