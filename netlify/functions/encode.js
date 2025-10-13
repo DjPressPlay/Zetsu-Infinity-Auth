@@ -1,4 +1,5 @@
-const crypto = require('crypto'); // Node.js built-in module for cryptographic functions
+const crypto = require("crypto");
+require("dotenv").config(); // Node.js built-in module for cryptographic functions
 
 /**
  * Handles user registration by hashing the password and inserting data into a custom 
