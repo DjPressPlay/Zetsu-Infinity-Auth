@@ -22,7 +22,7 @@ exports.handler = async (event) => {
   const SUPABASE_URL = process.env.SUPABASE_URL;
   const SUPABASE_KEY = process.env.SUPABASE_KEY;
 
-  const insertRes = await fetch(`${SUPABASE_URL}/rest/v1/auth_users`, {
+  const insertRes = await fetch(`${SUPABASE_URL}/rest/v1/infinity_users`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
