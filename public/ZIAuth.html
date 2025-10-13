@@ -372,146 +372,111 @@
     </div>
   </div>
 
-  <script>
-    const signupBtn = document.getElementById("signupBtn");
-    const loginBtn = document.getElementById("loginBtn");
-    const confirmWrap = document.getElementById("confirmWrap");
-    const submitBtn = document.querySelector(".submit-btn");
-    const dropdown = document.getElementById("dropdownPanel");
-    const frameInner = document.getElementById("frameInner");
-    const inputs = document.querySelectorAll("input");
+<script type="module">
+  import { handleAuth } from './encode.js';
 
-    let open = false;
+  const signupBtn = document.getElementById("signupBtn");
+  const loginBtn = document.getElementById("loginBtn");
+  const confirmWrap = document.getElementById("confirmWrap");
+  const submitBtn = document.querySelector(".submit-btn");
+  const dropdown = document.getElementById("dropdownPanel");
+  const frameInner = document.getElementById("frameInner");
+  const inputs = document.querySelectorAll("input");
 
-    document.querySelectorAll('.meta-value').forEach(v=>{
-      const parentWidth = v.parentElement.offsetWidth;
-      if(v.scrollWidth > parentWidth){
-        v.style.transform = `scale(${parentWidth / v.scrollWidth})`;
-      }
-    });
+  let open = false;
 
-    function updateZtabTime() {
-      const now = new Date();
-      const iso = now.toISOString();
-      document.getElementById("ztab-time").textContent = `[ ${iso} ]`;
-    }
-    updateZtabTime();
-    setInterval(updateZtabTime, 1000);
+  function updateZtabTime() {
+    const now = new Date();
+    document.getElementById("ztab-time").textContent = `[ ${now.toISOString()} ]`;
+  }
+  updateZtabTime();
+  setInterval(updateZtabTime, 1000);
 
-    function pulseFrame() {
-      frameInner.classList.remove("pulse");
-      void frameInner.offsetWidth;
-      frameInner.classList.add("pulse");
-    }
+  function pulseFrame() {
+    frameInner.classList.remove("pulse");
+    void frameInner.offsetWidth;
+    frameInner.classList.add("pulse");
+  }
 
-    function togglePanel(mode) {
-      pulseFrame();
-
-      if (open && ((mode === "signup" && signupBtn.classList.contains("active")) ||
-                   (mode === "login" && loginBtn.classList.contains("active")))) {
-        dropdown.classList.remove("open");
-        signupBtn.classList.remove("active");
-        loginBtn.classList.remove("active");
-        open = false;
-        return;
-      }
-
-      dropdown.classList.add("open");
-      open = true;
-
-      if (mode === "signup") {
-        signupBtn.classList.add("active");
-        loginBtn.classList.remove("active");
-        confirmWrap.style.display = "block";
-        submitBtn.textContent = "Create Account";
-      }
-
-      if (mode === "login") {
-        loginBtn.classList.add("active");
-        signupBtn.classList.remove("active");
-        confirmWrap.style.display = "none";
-        submitBtn.textContent = "Log In";
-      }
+  function togglePanel(mode) {
+    pulseFrame();
+    if (open && ((mode === "signup" && signupBtn.classList.contains("active")) ||
+                 (mode === "login" && loginBtn.classList.contains("active")))) {
+      dropdown.classList.remove("open");
+      signupBtn.classList.remove("active");
+      loginBtn.classList.remove("active");
+      open = false;
+      return;
     }
 
-    signupBtn.onclick = () => togglePanel("signup");
-    loginBtn.onclick = () => togglePanel("login");
-    inputs.forEach(input => {
-      input.addEventListener("focus", pulseFrame);
-      input.addEventListener("input", pulseFrame);
-    });
-    
-    document.getElementById("authForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  pulseFrame();
+    dropdown.classList.add("open");
+    open = true;
 
-  const email = document.getElementById("email").value.trim();
-  const password = document.getElementById("password").value.trim();
-  const confirm = document.getElementById("confirmPassword").value.trim();
-  const isSignup = signupBtn.classList.contains("active");
+    if (mode === "signup") {
+      signupBtn.classList.add("active");
+      loginBtn.classList.remove("active");
+      confirmWrap.style.display = "block";
+      submitBtn.textContent = "Create Account";
+    }
 
-  if (isSignup && password !== confirm) return;
+    if (mode === "login") {
+      loginBtn.classList.add("active");
+      signupBtn.classList.remove("active");
+      confirmWrap.style.display = "none";
+      submitBtn.textContent = "Log In";
+    }
+  }
 
-  submitBtn.disabled = true;
-
-  const res = await fetch("/.netlify/functions/encode", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
+  signupBtn.onclick = () => togglePanel("signup");
+  loginBtn.onclick = () => togglePanel("login");
+  inputs.forEach(input => {
+    input.addEventListener("focus", pulseFrame);
+    input.addEventListener("input", pulseFrame);
   });
 
-  const data = await res.json();
-  console.log("ZTAB response:", data);
+  document.getElementById("authForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    pulseFrame();
 
-  submitBtn.disabled = false;
-});
-    
-document.getElementById("authForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  pulseFrame();
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value.trim();
+    const confirm = document.getElementById("confirmPassword").value.trim();
+    const isSignup = signupBtn.classList.contains("active");
 
-  const email = document.getElementById("email").value.trim();
-  const password = document.getElementById("password").value.trim();
-  const confirm = document.getElementById("confirmPassword").value.trim();
-  const isSignup = signupBtn.classList.contains("active");
+    if (isSignup && password !== confirm) {
+      submitBtn.textContent = "Passwords Don't Match";
+      setTimeout(() => {
+        submitBtn.textContent = "Create Account";
+      }, 1500);
+      return;
+    }
 
-  if (isSignup && password !== confirm) {
-    submitBtn.textContent = "Passwords Don't Match";
-    setTimeout(() => (submitBtn.textContent = isSignup ? "Create Account" : "Log In"), 1500);
-    return;
-  }
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Charging ⚡";
+    document.querySelector(".frameType").classList.add("zapping");
 
-  submitBtn.disabled = true;
-  const originalText = submitBtn.textContent;
-  submitBtn.textContent = "Charging ⚡";
-  document.querySelector(".frameType").classList.add("zapping");
+    try {
+      const result = handleAuth(email, password, isSignup);
+      console.log("Local encode.js result:", result);
 
-  try {
-    const res = await fetch("/.netlify/functions/encode", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
-    });
+      if (result.success) {
+        submitBtn.textContent = "Access Granted ✓";
+      } else {
+        submitBtn.textContent = "Error ✕";
+      }
 
-    if (!res.ok) throw new Error("Network Error");
-    const data = await res.json();
-    console.log("ZTAB response:", data);
-
-    submitBtn.textContent = "Access Granted ✓";
-    frameInner.classList.add("pulse");
-  } catch (err) {
-    console.error(err);
-    submitBtn.textContent = "Error ✕";
-  } finally {
-    document.querySelector(".frameType").classList.remove("zapping");
-    setTimeout(() => {
-      submitBtn.textContent = originalText;
-      submitBtn.disabled = false;
-    }, 1800);
-  }
-});
-
-  </script>
+    } catch (err) {
+      console.error(err);
+      submitBtn.textContent = "Error ✕";
+    } finally {
+      document.querySelector(".frameType").classList.remove("zapping");
+      setTimeout(() => {
+        submitBtn.textContent = isSignup ? "Create Account" : "Log In";
+        submitBtn.disabled = false;
+      }, 1800);
+    }
+  });
+</script>
 
 </body>
 </html>
