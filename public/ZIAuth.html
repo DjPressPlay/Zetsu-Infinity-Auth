@@ -474,20 +474,28 @@
       return;
     }
 
-    // === SEND ===
+   // === SEND ===
 const originalText = el.submitBtn.textContent;
 el.submitBtn.disabled = true;
 el.submitBtn.textContent = "Charging ⚡";
 el.frame.classList.add("zapping");
 
 try {
+  const isSignup = el.signupBtn.classList.contains("active");
+  const mode = isSignup ? "signup" : "login";
+  const device_id = `${navigator.platform}-${navigator.userAgent}`;
+  const timestamp = new Date().toISOString();
+
   const res = await fetch("/.netlify/functions/encode", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       email,
       password,
-      display_name: email.split("@")[0]
+      display_name: email.split("@")[0],
+      mode,           // tell backend if this is login or signup
+      device_id,      // log device/browser info
+      time: timestamp // mark request time
     }),
   });
 
@@ -500,7 +508,12 @@ try {
     return;
   }
 
-  // === success feedback ===
+  // === Store session token if present ===
+  if (data.session?.token) {
+    sessionStorage.setItem("ztab_token", data.session.token);
+  }
+
+  // === Success feedback ===
   if (data.message?.includes("Signup")) {
     el.submitBtn.textContent = "Account Created ✓";
   } else if (data.message?.includes("Login")) {
@@ -511,7 +524,7 @@ try {
 
   pulseFrame();
 
-  // 🔥 close dropdown + reset mode after success (both login/signup)
+  // 🔥 Auto-close dropdown + reset form (both login/signup)
   setTimeout(() => {
     el.dropdown.classList.remove("open");
     el.signupBtn.classList.remove("active");
@@ -526,13 +539,13 @@ try {
 } finally {
   el.frame.classList.remove("zapping");
   setTimeout(() => {
-    // Only reset text if it’s not showing success
     if (!el.submitBtn.textContent.includes("✓")) {
       el.submitBtn.textContent = originalText;
     }
     el.submitBtn.disabled = false;
   }, 1800);
 }
+
   });
 </script>
 </body>
