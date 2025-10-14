@@ -23,8 +23,8 @@ export async function handler(event) {
     // === Check if user exists ===
     const checkRes = await fetch(`${SUPABASE_URL}/rest/v1/infinity_users?email=eq.${email}`, {
       headers: {
-        apikey: SUPABASE_SERVICE_ROLE,
-        Authorization: `Bearer ${SUPABASE_SERVICE_ROLE}`,
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${SUPABASE_KEY}`,
       },
     });
     const existing = await checkRes.json();
@@ -45,8 +45,8 @@ export async function handler(event) {
     const insertRes = await fetch(`${SUPABASE_URL}/rest/v1/infinity_users`, {
       method: "POST",
       headers: {
-        apikey: SUPABASE_SERVICE_ROLE,
-        Authorization: `Bearer ${SUPABASE_SERVICE_ROLE}`,
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${SUPABASE_KEY}`,
         "Content-Type": "application/json",
         Prefer: "return=representation",
       },
