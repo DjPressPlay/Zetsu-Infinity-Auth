@@ -475,61 +475,64 @@
     }
 
     // === SEND ===
-    const originalText = el.submitBtn.textContent;
-    el.submitBtn.disabled = true;
-    el.submitBtn.textContent = "Charging ⚡";
-    el.frame.classList.add("zapping");
+const originalText = el.submitBtn.textContent;
+el.submitBtn.disabled = true;
+el.submitBtn.textContent = "Charging ⚡";
+el.frame.classList.add("zapping");
 
-    try {
-      const res = await fetch("/.netlify/functions/encode", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email,
-          password,
-          display_name: email.split("@")[0]
-        }),
-      });
+try {
+  const res = await fetch("/.netlify/functions/encode", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      email,
+      password,
+      display_name: email.split("@")[0]
+    }),
+  });
 
-      const data = await res.json();
-      console.log("ZTAB response:", data);
+  const data = await res.json();
+  console.log("ZTAB response:", data);
 
-      if (!res.ok) {
-        el.submitBtn.textContent = "Error ✕";
-        console.error("Error:", data.error || "Unknown error");
-        return;
-      }
+  if (!res.ok) {
+    el.submitBtn.textContent = "Error ✕";
+    console.error("Error:", data.error || "Unknown error");
+    return;
+  }
 
- if (data.message?.includes("Signup")) {
-  el.submitBtn.textContent = "Account Created ✓";
-} else if (data.message?.includes("Login")) {
-  el.submitBtn.textContent = "Access Granted ✓";
-} else {
-  el.submitBtn.textContent = "Done ✓";
-}
+  // === success feedback ===
+  if (data.message?.includes("Signup")) {
+    el.submitBtn.textContent = "Account Created ✓";
+  } else if (data.message?.includes("Login")) {
+    el.submitBtn.textContent = "Access Granted ✓";
+  } else {
+    el.submitBtn.textContent = "Done ✓";
+  }
 
-pulseFrame();
+  pulseFrame();
 
-// 🔥 close dropdown + reset mode after success
-setTimeout(() => {
-  el.dropdown.classList.remove("open");
-  el.signupBtn.classList.remove("active");
-  el.loginBtn.classList.remove("active");
-  open = false;
-  el.form.reset(); // optional: clears inputs
-}, 1000);
+  // 🔥 close dropdown + reset mode after success (both login/signup)
+  setTimeout(() => {
+    el.dropdown.classList.remove("open");
+    el.signupBtn.classList.remove("active");
+    el.loginBtn.classList.remove("active");
+    open = false;
+    el.form.reset();
+  }, 1000);
 
-      pulseFrame();
-    } catch (err) {
-      console.error("Request failed:", err);
-      el.submitBtn.textContent = "Server Error ✕";
-    } finally {
-      el.frame.classList.remove("zapping");
-      setTimeout(() => {
-        el.submitBtn.textContent = originalText;
-        el.submitBtn.disabled = false;
-      }, 1800);
+} catch (err) {
+  console.error("Request failed:", err);
+  el.submitBtn.textContent = "Server Error ✕";
+} finally {
+  el.frame.classList.remove("zapping");
+  setTimeout(() => {
+    // Only reset text if it’s not showing success
+    if (!el.submitBtn.textContent.includes("✓")) {
+      el.submitBtn.textContent = originalText;
     }
+    el.submitBtn.disabled = false;
+  }, 1800);
+}
   });
 </script>
 </body>
