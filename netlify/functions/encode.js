@@ -2,10 +2,18 @@
 import crypto from "node:crypto";
 
 const SUPABASE_URL = "https://mxjjkvudfapooaftftzp.supabase.co";
-const SUPABASE_KEY = process.env.SUPABASE_KEY; // set this securely in Netlify
+const SUPABASE_KEY = process.env.SUPABASE_KEY; // set securely in Netlify env vars
 
 function encodeString(str) {
   return crypto.createHash("sha256").update(str).digest("hex");
+}
+
+function generateToken() {
+  return crypto.randomBytes(24).toString("hex");
+}
+
+function nowPlusHours(hours = 8) {
+  return new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
 }
 
 export async function handler(event) {
@@ -14,19 +22,16 @@ export async function handler(event) {
   }
 
   try {
-    const { email, password, display_name } = JSON.parse(event.body || "{}");
+    const { email, password, display_name, device_id } = JSON.parse(event.body || "{}");
 
     if (!email || !password) {
-      return {
-        statusCode: 400,
-        body: JSON.stringify({ error: "Missing email or password" }),
-      };
+      return { statusCode: 400, body: JSON.stringify({ error: "Missing email or password" }) };
     }
 
     const encoded = encodeString(password);
 
-    // === 1. Check if user exists ===
-    const checkRes = await fetch(
+    // === 1. Check user ===
+    const userCheck = await fetch(
       `${SUPABASE_URL}/rest/v1/infinity_users?email=eq.${encodeURIComponent(email)}`,
       {
         headers: {
@@ -36,33 +41,77 @@ export async function handler(event) {
       }
     );
 
-    if (!checkRes.ok) {
-      throw new Error(`Supabase check failed: ${checkRes.statusText}`);
+    const users = await userCheck.json();
+    let user = users[0];
+
+    // === 2. If no user, create new ===
+    if (!user) {
+      const insertUser = await fetch(`${SUPABASE_URL}/rest/v1/infinity_users`, {
+        method: "POST",
+        headers: {
+          apikey: SUPABASE_KEY,
+          Authorization: `Bearer ${SUPABASE_KEY}`,
+          "Content-Type": "application/json",
+          Prefer: "return=representation",
+        },
+        body: JSON.stringify([
+          {
+            email,
+            encode: encoded,
+            display_name: display_name || email.split("@")[0],
+            created_at: new Date().toISOString(),
+          },
+        ]),
+      });
+
+      const newUserArr = await insertUser.json();
+      user = newUserArr[0];
+
+      if (!insertUser.ok) throw new Error("User creation failed");
+
+      // new user → make session
+      const token = generateToken();
+      const expires_at = nowPlusHours(8);
+
+      await fetch(`${SUPABASE_URL}/rest/v1/infinity_sessions`, {
+        method: "POST",
+        headers: {
+          apikey: SUPABASE_KEY,
+          Authorization: `Bearer ${SUPABASE_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify([
+          {
+            user_id: user.id,
+            token,
+            expires_at,
+            device_id: device_id || "unknown",
+            active: true,
+            created_at: new Date().toISOString(),
+          },
+        ]),
+      });
+
+      return {
+        statusCode: 200,
+        body: JSON.stringify({
+          message: "Signup success",
+          user,
+          session: { token, expires_at },
+        }),
+      };
     }
 
-    const existing = await checkRes.json();
-
-    // === 2. If user exists, verify password ===
-    if (existing.length > 0) {
-      const user = existing[0];
-      if (user.encode === encoded) {
-        return {
-          statusCode: 200,
-          body: JSON.stringify({
-            message: "Login success",
-            user,
-          }),
-        };
-      } else {
-        return {
-          statusCode: 401,
-          body: JSON.stringify({ error: "Invalid password" }),
-        };
-      }
+    // === 3. Existing user → verify password ===
+    if (user.encode !== encoded) {
+      return { statusCode: 401, body: JSON.stringify({ error: "Invalid password" }) };
     }
 
-    // === 3. If no user, create new record ===
-    const insertRes = await fetch(`${SUPABASE_URL}/rest/v1/infinity_users`, {
+    // === 4. Create a new session ===
+    const token = generateToken();
+    const expires_at = nowPlusHours(8);
+
+    const sessionRes = await fetch(`${SUPABASE_URL}/rest/v1/infinity_sessions`, {
       method: "POST",
       headers: {
         apikey: SUPABASE_KEY,
@@ -72,26 +121,26 @@ export async function handler(event) {
       },
       body: JSON.stringify([
         {
-          email,
-          encode: encoded,
-          display_name: display_name || email.split("@")[0],
+          user_id: user.id,
+          token,
+          expires_at,
+          device_id: device_id || "unknown",
+          active: true,
           created_at: new Date().toISOString(),
         },
       ]),
     });
 
-    if (!insertRes.ok) {
-      const errText = await insertRes.text();
-      throw new Error(`Insert failed: ${errText}`);
-    }
+    const newSession = await sessionRes.json();
 
-    const [newUser] = await insertRes.json();
+    if (!sessionRes.ok) throw new Error("Session creation failed");
 
     return {
       statusCode: 200,
       body: JSON.stringify({
-        message: "Signup success",
-        user: newUser,
+        message: "Login success",
+        user,
+        session: newSession[0],
       }),
     };
   } catch (err) {
