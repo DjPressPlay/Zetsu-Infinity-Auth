@@ -500,13 +500,24 @@
         return;
       }
 
-      if (data.message?.includes("Signup")) {
-        el.submitBtn.textContent = "Account Created ✓";
-      } else if (data.message?.includes("Login")) {
-        el.submitBtn.textContent = "Access Granted ✓";
-      } else {
-        el.submitBtn.textContent = "Done ✓";
-      }
+ if (data.message?.includes("Signup")) {
+  el.submitBtn.textContent = "Account Created ✓";
+} else if (data.message?.includes("Login")) {
+  el.submitBtn.textContent = "Access Granted ✓";
+} else {
+  el.submitBtn.textContent = "Done ✓";
+}
+
+pulseFrame();
+
+// 🔥 close dropdown + reset mode after success
+setTimeout(() => {
+  el.dropdown.classList.remove("open");
+  el.signupBtn.classList.remove("active");
+  el.loginBtn.classList.remove("active");
+  open = false;
+  el.form.reset(); // optional: clears inputs
+}, 1000);
 
       pulseFrame();
     } catch (err) {
