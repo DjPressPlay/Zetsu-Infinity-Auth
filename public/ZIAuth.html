@@ -462,11 +462,15 @@
     const isSignup = el.signupBtn.classList.contains("active");
 
     // === SIMPLE VALIDATION ===
+    if (!email || !password) {
+      el.submitBtn.textContent = "Missing Fields";
+      setTimeout(() => (el.submitBtn.textContent = isSignup ? "Create Account" : "Log In"), 1500);
+      return;
+    }
+
     if (isSignup && password !== confirm) {
       el.submitBtn.textContent = "Passwords Don't Match";
-      setTimeout(() => {
-        el.submitBtn.textContent = "Create Account";
-      }, 1500);
+      setTimeout(() => (el.submitBtn.textContent = "Create Account"), 1500);
       return;
     }
 
@@ -480,18 +484,34 @@
       const res = await fetch("/.netlify/functions/encode", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({
+          email,
+          password,
+          display_name: email.split("@")[0]
+        }),
       });
 
-      if (!res.ok) throw new Error("Network Error");
       const data = await res.json();
       console.log("ZTAB response:", data);
 
-      el.submitBtn.textContent = "Access Granted ✓";
+      if (!res.ok) {
+        el.submitBtn.textContent = "Error ✕";
+        console.error("Error:", data.error || "Unknown error");
+        return;
+      }
+
+      if (data.message?.includes("Signup")) {
+        el.submitBtn.textContent = "Account Created ✓";
+      } else if (data.message?.includes("Login")) {
+        el.submitBtn.textContent = "Access Granted ✓";
+      } else {
+        el.submitBtn.textContent = "Done ✓";
+      }
+
       pulseFrame();
     } catch (err) {
-      console.error(err);
-      el.submitBtn.textContent = "Error ✕";
+      console.error("Request failed:", err);
+      el.submitBtn.textContent = "Server Error ✕";
     } finally {
       el.frame.classList.remove("zapping");
       setTimeout(() => {
@@ -501,6 +521,5 @@
     }
   });
 </script>
-
 </body>
 </html>
