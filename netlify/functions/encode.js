@@ -1,15 +1,13 @@
-
 // netlify/functions/encode.js
 import { createClient } from "@supabase/supabase-js";
-import crypto from "crypto";
+import * as crypto from "crypto";
 
 const SUPABASE_URL = "https://mxjjkvudfapooaftftzp.supabase.co";
-const SUPABASE_SERVICE_ROLE =
-  process.env.SUPABASE_SERVICE_ROLE || "YOUR_SERVICE_ROLE_KEY"; // 🔒 keep secret on Netlify
+const SUPABASE_SERVICE_ROLE = process.env.SUPABASE_SERVICE_ROLE; // set in Netlify → Site Settings → Environment Variables
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE);
 
-// simple SHA256 encoder (Infinity Converter placeholder)
+// === Infinity Encoder (SHA-256) ===
 function encodeString(str) {
   return crypto.createHash("sha256").update(str).digest("hex");
 }
@@ -24,7 +22,6 @@ export async function handler(event) {
 
   try {
     const { email, password, display_name } = JSON.parse(event.body || "{}");
-
     if (!email || !password) {
       return {
         statusCode: 400,
@@ -34,7 +31,7 @@ export async function handler(event) {
 
     const encoded = encodeString(password);
 
-    // check if user exists
+    // === Check if user exists ===
     const { data: existing, error: checkError } = await supabase
       .from("infinity_users")
       .select("*")
@@ -43,7 +40,7 @@ export async function handler(event) {
 
     if (checkError) throw checkError;
 
-    // existing user → login success
+    // === Login ===
     if (existing) {
       if (existing.encode === encoded) {
         return {
@@ -53,15 +50,14 @@ export async function handler(event) {
             user: existing,
           }),
         };
-      } else {
-        return {
-          statusCode: 401,
-          body: JSON.stringify({ error: "Invalid password" }),
-        };
       }
+      return {
+        statusCode: 401,
+        body: JSON.stringify({ error: "Invalid password" }),
+      };
     }
 
-    // new user → create record
+    // === Create New User ===
     const { data, error: insertError } = await supabase
       .from("infinity_users")
       .insert([
