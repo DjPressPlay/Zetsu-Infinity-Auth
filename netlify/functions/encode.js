@@ -1,83 +1,74 @@
 // netlify/functions/encode.js
-import { createClient } from "@supabase/supabase-js";
-import * as crypto from "crypto";
+import crypto from "node:crypto";
 
 const SUPABASE_URL = "https://mxjjkvudfapooaftftzp.supabase.co";
-const SUPABASE_SERVICE_ROLE = process.env.SUPABASE_SERVICE_ROLE; // set in Netlify → Site Settings → Environment Variables
+const SUPABASE_SERVICE_ROLE = process.env.SUPABASE_SERVICE_ROLE; // set this in Netlify
 
-const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE);
-
-// === Infinity Encoder (SHA-256) ===
 function encodeString(str) {
   return crypto.createHash("sha256").update(str).digest("hex");
 }
 
 export async function handler(event) {
   if (event.httpMethod !== "POST") {
-    return {
-      statusCode: 405,
-      body: JSON.stringify({ error: "Method Not Allowed" }),
-    };
+    return { statusCode: 405, body: "Use POST" };
   }
 
   try {
     const { email, password, display_name } = JSON.parse(event.body || "{}");
-    if (!email || !password) {
-      return {
-        statusCode: 400,
-        body: JSON.stringify({ error: "Missing email or password" }),
-      };
-    }
+    if (!email || !password)
+      return { statusCode: 400, body: "Missing email or password" };
 
     const encoded = encodeString(password);
 
     // === Check if user exists ===
-    const { data: existing, error: checkError } = await supabase
-      .from("infinity_users")
-      .select("*")
-      .eq("email", email)
-      .maybeSingle();
+    const checkRes = await fetch(`${SUPABASE_URL}/rest/v1/infinity_users?email=eq.${email}`, {
+      headers: {
+        apikey: SUPABASE_SERVICE_ROLE,
+        Authorization: `Bearer ${SUPABASE_SERVICE_ROLE}`,
+      },
+    });
+    const existing = await checkRes.json();
 
-    if (checkError) throw checkError;
-
-    // === Login ===
-    if (existing) {
-      if (existing.encode === encoded) {
+    if (existing.length) {
+      const user = existing[0];
+      if (user.encode === encoded) {
         return {
           statusCode: 200,
-          body: JSON.stringify({
-            message: "Login success",
-            user: existing,
-          }),
+          body: JSON.stringify({ message: "Login success", user }),
         };
+      } else {
+        return { statusCode: 401, body: JSON.stringify({ error: "Invalid password" }) };
       }
-      return {
-        statusCode: 401,
-        body: JSON.stringify({ error: "Invalid password" }),
-      };
     }
 
-    // === Create New User ===
-    const { data, error: insertError } = await supabase
-      .from("infinity_users")
-      .insert([
+    // === Insert new user ===
+    const insertRes = await fetch(`${SUPABASE_URL}/rest/v1/infinity_users`, {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_SERVICE_ROLE,
+        Authorization: `Bearer ${SUPABASE_SERVICE_ROLE}`,
+        "Content-Type": "application/json",
+        Prefer: "return=representation",
+      },
+      body: JSON.stringify([
         {
           email,
           encode: encoded,
           display_name: display_name || email.split("@")[0],
           created_at: new Date().toISOString(),
         },
-      ])
-      .select("*");
+      ]),
+    });
 
-    if (insertError) throw insertError;
+    const newUser = await insertRes.json();
+
+    if (!insertRes.ok) {
+      throw new Error(JSON.stringify(newUser));
+    }
 
     return {
       statusCode: 200,
-      body: JSON.stringify({
-        message: "Signup success",
-        user: data[0],
-      }),
+      body: JSON.stringify({ message: "Signup success", user: newUser[0] }),
     };
   } catch (err) {
     console.error("ZTAB encode.js error:", err);
