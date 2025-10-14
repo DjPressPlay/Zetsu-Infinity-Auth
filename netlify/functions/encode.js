@@ -2,7 +2,7 @@
 import crypto from "node:crypto";
 
 const SUPABASE_URL = "https://mxjjkvudfapooaftftzp.supabase.co";
-const SUPABASE_SERVICE_ROLE = process.env.SUPABASE_SERVICE_ROLE; // set this in Netlify
+const SUPABASE_KEY = process.env.SUPABASE_KEY; // set this in Netlify
 
 function encodeString(str) {
   return crypto.createHash("sha256").update(str).digest("hex");
