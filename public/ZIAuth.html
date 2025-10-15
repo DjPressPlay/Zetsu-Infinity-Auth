@@ -390,6 +390,16 @@
 
   let open = false;
 
+  // === AUTO SESSION RESUME ===
+  const savedToken = sessionStorage.getItem("ztab_token");
+  if (savedToken) {
+    document.querySelector(".card-header").textContent = "SESSION ACTIVE";
+    el.dropdown.classList.remove("open");
+    el.signupBtn.classList.remove("active");
+    el.loginBtn.classList.remove("active");
+    open = false;
+  }
+
   // === META TEXT AUTO SCALE ===
   document.querySelectorAll(".meta-value").forEach(v => {
     const parentWidth = v.parentElement.offsetWidth;
@@ -415,11 +425,9 @@
   // === TOGGLE PANEL ===
   function togglePanel(mode) {
     pulseFrame();
-
     const active = mode === "signup" ? el.signupBtn : el.loginBtn;
     const inactive = mode === "signup" ? el.loginBtn : el.signupBtn;
 
-    // Close if already open and same mode clicked
     if (open && active.classList.contains("active")) {
       el.dropdown.classList.remove("open");
       active.classList.remove("active");
@@ -427,7 +435,6 @@
       return;
     }
 
-    // Open + set mode
     el.dropdown.classList.add("open");
     open = true;
     active.classList.add("active");
@@ -461,7 +468,6 @@
     const confirm = document.getElementById("confirmPassword").value.trim();
     const isSignup = el.signupBtn.classList.contains("active");
 
-    // === SIMPLE VALIDATION ===
     if (!email || !password) {
       el.submitBtn.textContent = "Missing Fields";
       setTimeout(() => (el.submitBtn.textContent = isSignup ? "Create Account" : "Log In"), 1500);
@@ -474,78 +480,86 @@
       return;
     }
 
-   // === SEND ===
-const originalText = el.submitBtn.textContent;
-el.submitBtn.disabled = true;
-el.submitBtn.textContent = "Charging ⚡";
-el.frame.classList.add("zapping");
+    // === SEND ===
+    const originalText = el.submitBtn.textContent;
+    el.submitBtn.disabled = true;
+    el.submitBtn.textContent = "Charging ⚡";
+    el.frame.classList.add("zapping");
 
-try {
-  const isSignup = el.signupBtn.classList.contains("active");
-  const mode = isSignup ? "signup" : "login";
-  const device_id = `${navigator.platform}-${navigator.userAgent}`;
-  const timestamp = new Date().toISOString();
+    try {
+      const mode = isSignup ? "signup" : "login";
+      const device_id = `${navigator.platform}-${navigator.userAgent}`;
+      const timestamp = new Date().toISOString();
+      const existing_token = sessionStorage.getItem("ztab_token");
 
-  const res = await fetch("/.netlify/functions/encode", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      email,
-      password,
-      display_name: email.split("@")[0],
-      mode,           // tell backend if this is login or signup
-      device_id,      // log device/browser info
-      time: timestamp // mark request time
-    }),
-  });
+      const res = await fetch("/.netlify/functions/encode", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          password,
+          display_name: email.split("@")[0],
+          mode,
+          device_id,
+          token: existing_token || null,
+          time: timestamp
+        }),
+      });
 
-  const data = await res.json();
-  console.log("ZTAB response:", data);
+      const data = await res.json();
 
-  if (!res.ok) {
-    el.submitBtn.textContent = "Error ✕";
-    console.error("Error:", data.error || "Unknown error");
-    return;
-  }
+      if (!res.ok) {
+        el.submitBtn.textContent = "Error ✕";
+        return;
+      }
 
-  // === Store session token if present ===
-  if (data.session?.token) {
-    sessionStorage.setItem("ztab_token", data.session.token);
-  }
+      // === STORE TOKEN + EXPIRY HANDLING ===
+      if (data.session?.token) {
+        sessionStorage.setItem("ztab_token", data.session.token);
+        if (data.session?.expires_at) {
+          const expiresAt = new Date(data.session.expires_at).getTime();
+          const now = Date.now();
+          const timeout = expiresAt - now;
+          if (timeout > 0) {
+            setTimeout(() => {
+              sessionStorage.removeItem("ztab_token");
+              document.querySelector(".card-header").textContent = "SESSION EXPIRED";
+              el.dropdown.classList.add("open");
+            }, timeout);
+          }
+        }
+      }
 
-  // === Success feedback ===
-  if (data.message?.includes("Signup")) {
-    el.submitBtn.textContent = "Account Created ✓";
-  } else if (data.message?.includes("Login")) {
-    el.submitBtn.textContent = "Access Granted ✓";
-  } else {
-    el.submitBtn.textContent = "Done ✓";
-  }
+      // === UI FEEDBACK ===
+      if (data.message?.includes("Signup")) {
+        el.submitBtn.textContent = "Account Created ✓";
+      } else if (data.message?.includes("Login")) {
+        el.submitBtn.textContent = "Access Granted ✓";
+      } else {
+        el.submitBtn.textContent = "Done ✓";
+      }
 
-  pulseFrame();
+      pulseFrame();
 
-  // 🔥 Auto-close dropdown + reset form (both login/signup)
-  setTimeout(() => {
-    el.dropdown.classList.remove("open");
-    el.signupBtn.classList.remove("active");
-    el.loginBtn.classList.remove("active");
-    open = false;
-    el.form.reset();
-  }, 1000);
+      setTimeout(() => {
+        el.dropdown.classList.remove("open");
+        el.signupBtn.classList.remove("active");
+        el.loginBtn.classList.remove("active");
+        open = false;
+        el.form.reset();
+      }, 1000);
 
-} catch (err) {
-  console.error("Request failed:", err);
-  el.submitBtn.textContent = "Server Error ✕";
-} finally {
-  el.frame.classList.remove("zapping");
-  setTimeout(() => {
-    if (!el.submitBtn.textContent.includes("✓")) {
-      el.submitBtn.textContent = originalText;
+    } catch (err) {
+      el.submitBtn.textContent = "Server Error ✕";
+    } finally {
+      el.frame.classList.remove("zapping");
+      setTimeout(() => {
+        if (!el.submitBtn.textContent.includes("✓")) {
+          el.submitBtn.textContent = originalText;
+        }
+        el.submitBtn.disabled = false;
+      }, 1800);
     }
-    el.submitBtn.disabled = false;
-  }, 1800);
-}
-
   });
 </script>
 </body>
