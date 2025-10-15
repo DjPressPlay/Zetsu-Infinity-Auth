@@ -433,14 +433,15 @@
     active.classList.add("active");
     inactive.classList.remove("active");
 
-    if (mode === "signup") {
-      el.confirmWrap.style.display = "block";
-      el.submitBtn.textContent = "Create Account";
-    } else {
-      el.confirmWrap.style.display = "none";
-      el.submitBtn.textContent = "Log In";
-    }
-  }
+  if (mode === "signup") {
+  el.confirmWrap.style.display = "block";
+  document.getElementById("confirmPassword").required = true;
+  el.submitBtn.textContent = "Create Account";
+} else {
+  el.confirmWrap.style.display = "none";
+  document.getElementById("confirmPassword").required = false;
+  el.submitBtn.textContent = "Log In";
+}
 
   el.signupBtn.onclick = () => togglePanel("signup");
   el.loginBtn.onclick = () => togglePanel("login");
