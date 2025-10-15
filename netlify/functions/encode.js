@@ -4,27 +4,34 @@ import crypto from "node:crypto";
 const SUPABASE_URL = "https://mxjjkvudfapooaftftzp.supabase.co";
 const SUPABASE_KEY = process.env.SUPABASE_KEY;
 
+// --- Helpers ---
 function encodeString(str) {
   return crypto.createHash("sha256").update(str).digest("hex");
 }
 function generateToken() {
   return crypto.randomBytes(24).toString("hex");
 }
-function nowPlusMinutes(minutes = 1) {
-  return new Date(Date.now() + minutes * 60 * 1000).toISOString();
-}
 function nowISO() {
   return new Date().toISOString();
 }
+function timeInOneMinute() {
+  const date = new Date(Date.now() + 60 * 1000);
+  // timetz expects only the time portion, not a full ISO timestamp
+  return date.toISOString().split("T")[1].replace("Z", "");
+}
 
+// --- Handler ---
 export async function handler(event) {
-  if (event.httpMethod !== "POST")
+  if (event.httpMethod !== "POST") {
     return { statusCode: 405, body: JSON.stringify({ error: "Use POST" }) };
+  }
 
   try {
     const { email, password, display_name, device_id, mode } = JSON.parse(event.body || "{}");
-    if (!email || !password)
+
+    if (!email || !password) {
       return { statusCode: 400, body: JSON.stringify({ error: "Missing email or password" }) };
+    }
 
     const encoded = encodeString(password);
 
@@ -35,7 +42,7 @@ export async function handler(event) {
     const users = await userRes.json();
     let user = users[0];
 
-    // === 2️⃣ SIGNUP MODE ===
+    // === 2️⃣ SIGNUP ===
     if (mode === "signup") {
       if (user) return { statusCode: 409, body: JSON.stringify({ error: "User already exists" }) };
 
@@ -61,21 +68,23 @@ export async function handler(event) {
       user = newUser[0];
       if (!createRes.ok || !user) throw new Error("User creation failed");
 
+      // ✅ Create session
       const token = generateToken();
-      const expires_at = nowPlusMinutes(1);
+      const expires_at = timeInOneMinute();
 
-      await fetch(`${SUPABASE_URL}/rest/v1/infinity_sessions`, {
+      const sessionRes = await fetch(`${SUPABASE_URL}/rest/v1/infinity_sessions`, {
         method: "POST",
         headers: {
           apikey: SUPABASE_KEY,
           Authorization: `Bearer ${SUPABASE_KEY}`,
           "Content-Type": "application/json",
+          Prefer: "return=representation",
         },
         body: JSON.stringify([
           {
-            user_id: user.id,
+            user_id: user.id,               // must be valid uuid
             token,
-            expires_at,
+            expires_at,                     // fixed: only time part for timetz
             device_id: device_id || "unknown",
             active: true,
             created_at: nowISO(),
@@ -83,21 +92,26 @@ export async function handler(event) {
         ]),
       });
 
-      console.log(`[ZTAB] Signup — new session created for ${email}`);
+      const session = await sessionRes.json();
+      if (!sessionRes.ok) {
+        console.error("Supabase session insert error:", sessionRes.status, session);
+        throw new Error("Session creation failed");
+      }
+
       return {
         statusCode: 200,
-        body: JSON.stringify({ message: "Signup success", user, session: { token, expires_at } }),
+        body: JSON.stringify({ message: "Signup success", user, session: session[0] }),
       };
     }
 
-    // === 3️⃣ LOGIN MODE ===
+    // === 3️⃣ LOGIN ===
     if (mode === "login") {
       if (!user)
         return { statusCode: 404, body: JSON.stringify({ error: "User not found" }) };
       if (user.encode !== encoded)
         return { statusCode: 401, body: JSON.stringify({ error: "Invalid password" }) };
 
-      // === 4️⃣ FETCH ACTIVE SESSIONS FOR USER ===
+      // deactivate old sessions
       const sessRes = await fetch(
         `${SUPABASE_URL}/rest/v1/infinity_sessions?user_id=eq.${user.id}&active=eq.true`,
         { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
@@ -105,11 +119,8 @@ export async function handler(event) {
       const activeSessions = await sessRes.json();
 
       const now = new Date();
-      let deactivatedCount = 0;
-
-      // === 5️⃣ DEACTIVATE OLD OR EXPIRED ===
       for (const s of activeSessions) {
-        const expired = new Date(s.expires_at) < now;
+        const expired = new Date(`1970-01-01T${s.expires_at}Z`) < now;
         const diffDevice = s.device_id !== device_id;
         if (expired || diffDevice) {
           await fetch(`${SUPABASE_URL}/rest/v1/infinity_sessions?id=eq.${s.id}`, {
@@ -121,16 +132,12 @@ export async function handler(event) {
             },
             body: JSON.stringify({ active: false }),
           });
-          deactivatedCount++;
-          console.log(`[ZTAB] Session ${s.id} deactivated (expired:${expired} diffDevice:${diffDevice})`);
         }
       }
 
-      console.log(`[ZTAB] ${deactivatedCount} old sessions deactivated for user ${user.email}`);
-
-      // === 6️⃣ CREATE NEW SESSION ===
+      // create new session
       const token = generateToken();
-      const expires_at = nowPlusMinutes(1);
+      const expires_at = timeInOneMinute();
 
       const insertRes = await fetch(`${SUPABASE_URL}/rest/v1/infinity_sessions`, {
         method: "POST",
@@ -153,9 +160,10 @@ export async function handler(event) {
       });
 
       const newSession = await insertRes.json();
-      if (!insertRes.ok) throw new Error("Session creation failed");
-
-      console.log(`[ZTAB] New session created for ${email} (device: ${device_id})`);
+      if (!insertRes.ok) {
+        console.error("Supabase insert error:", insertRes.status, newSession);
+        throw new Error("Session creation failed");
+      }
 
       return {
         statusCode: 200,
