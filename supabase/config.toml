@@ -1,0 +1,10 @@
+project_id = "Zetsu-Infinity-Auth"
+
+[functions.encode]
+verify_jwt = false
+
+[functions.verify]
+verify_jwt = false
+
+[functions.log]
+verify_jwt = false
