@@ -23,6 +23,8 @@
       justify-content: center;
       align-items: center;
       height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
     }
 
     /* FRAME */
@@ -31,6 +33,8 @@
       border-radius: 14px;
       overflow: hidden;
       width: clamp(280px, 92vw, 340px);
+      flex: none;
+      transform-origin: center;
       box-shadow: 0 0 25px rgba(0,0,0,0.6);
       position: relative;
     }
@@ -391,6 +395,20 @@
   };
 
   let open = false;
+
+  // Keep the complete card within the viewport as the form expands.
+  function fitFrame() {
+    const availableWidth = Math.max(1, document.body.clientWidth - 16);
+    const availableHeight = Math.max(1, document.body.clientHeight - 16);
+    const scale = Math.min(1, availableWidth / el.frame.offsetWidth,
+      availableHeight / el.frame.offsetHeight);
+    el.frame.style.transform = `scale(${scale})`;
+  }
+  const frameResizeObserver = new ResizeObserver(fitFrame);
+  frameResizeObserver.observe(el.frame, { box: "border-box" });
+  frameResizeObserver.observe(document.body);
+  window.addEventListener("resize", fitFrame);
+  fitFrame();
 
   // === META TEXT AUTO SCALE ===
   document.querySelectorAll(".meta-value").forEach(v => {
