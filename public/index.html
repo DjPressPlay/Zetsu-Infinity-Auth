@@ -142,6 +142,26 @@
 
     .card-art img { width: 100%; height: 100%; object-fit: cover; }
 
+    .card-art .login-art {
+      display: none;
+      position: absolute;
+      width: 70%;
+      height: 70%;
+      object-fit: contain;
+      transform-origin: center;
+    }
+    .card-art.login-loading .original-art,
+    .card-art.login-complete .original-art { visibility: hidden; }
+    .card-art.login-loading .login-art,
+    .card-art.login-complete .login-art { display: block; }
+    .card-art.login-loading .login-art {
+      animation: loginArtSpin 1.5s linear infinite;
+    }
+    @keyframes loginArtSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
     /* TOGGLE */
     .type-banner {
       display: flex;
@@ -326,7 +346,8 @@
       <div class="card-header">ZTAB AUTH</div>
 
       <div class="card-art">
-        <img src="zetsu_cover-r22.png" alt="ZTAB Logo" />
+        <img class="original-art" src="zetsu_cover-r22.png" alt="ZTAB Logo" />
+        <img class="login-art" src="assets/image%20(35).png" alt="Zetsu Auth" />
       </div>
 
       <div class="type-banner">
@@ -386,6 +407,7 @@
     confirmWrap: document.getElementById("confirmWrap"),
     confirmInput: document.getElementById("confirmPassword"),
     submitBtn: document.querySelector(".submit-btn"),
+    cardArt: document.querySelector(".card-art"),
     dropdown: document.getElementById("dropdownPanel"),
     frameInner: document.getElementById("frameInner"),
     inputs: document.querySelectorAll("input"),
@@ -506,6 +528,11 @@
 
     // === SEND ===
     const originalText = el.submitBtn.textContent;
+    let loginSucceeded = false;
+    if (!isSignup) {
+      el.cardArt.classList.remove("login-complete");
+      el.cardArt.classList.add("login-loading");
+    }
     el.submitBtn.disabled = true;
     el.submitBtn.textContent = "Charging ⚡";
     el.frame.classList.add("zapping");
@@ -539,6 +566,7 @@
 
       if (data.session?.token) {
         sessionStorage.setItem("ztab_token", data.session.token);
+        if (!isSignup) loginSucceeded = true;
       }
 
       if (data.message?.includes("Signup")) {
@@ -563,6 +591,10 @@
       console.error("Request failed:", err);
       el.submitBtn.textContent = "Server Error ✕";
     } finally {
+      if (!isSignup) {
+        el.cardArt.classList.remove("login-loading");
+        el.cardArt.classList.toggle("login-complete", loginSucceeded);
+      }
       el.frame.classList.remove("zapping");
       setTimeout(() => {
         if (!el.submitBtn.textContent.includes("✓")) {
