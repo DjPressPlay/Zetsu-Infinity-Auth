@@ -7,7 +7,7 @@
 (() => {
   const ZAUTH_ORIGIN = "https://djpressplay.github.io";
   const ZAUTH_PAGE = `${ZAUTH_ORIGIN}/Zetsu-Infinity-Auth/`;
-  const ZAUTH_API_ORIGIN = "https://zetsuinfinityauth.netlify.app";
+  const ZAUTH_API_ORIGIN = "https://jtrdxlqtxjffzqtansqj.supabase.co/functions/v1";
 
   const ZInfinityAuth = {
     client_id: null,
@@ -83,7 +83,7 @@
       if (!this.token) return { verified: false };
 
       try {
-        const res = await fetch(`${ZAUTH_API_ORIGIN}/.netlify/functions/verify`, {
+        const res = await fetch(`${ZAUTH_API_ORIGIN}/verify`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -111,7 +111,7 @@
       if (!this.token) return { error: "No token available" };
 
       try {
-        const res = await fetch(`${ZAUTH_API_ORIGIN}/.netlify/functions/log`, {
+        const res = await fetch(`${ZAUTH_API_ORIGIN}/log`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",

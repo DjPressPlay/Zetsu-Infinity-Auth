@@ -542,7 +542,7 @@
       const device_id = `${navigator.platform}-${navigator.userAgent}`;
       const timestamp = new Date().toISOString();
 
-      const res = await fetch("/.netlify/functions/encode", {
+      const res = await fetch("https://jtrdxlqtxjffzqtansqj.supabase.co/functions/v1/encode", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -556,7 +556,7 @@
       });
 
       const data = await res.json();
-      console.log("ZTAB response:", data);
+
 
       if (!res.ok) {
         el.submitBtn.textContent = "Error ✕";
@@ -564,6 +564,7 @@
         return;
       }
 
+      if (!data.session?.token || !data.user?.id) throw new Error("Invalid authentication response");
       if (data.session?.token) {
         sessionStorage.setItem("ztab_token", data.session.token);
         if (!isSignup) loginSucceeded = true;
