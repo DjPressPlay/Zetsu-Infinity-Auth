@@ -418,6 +418,27 @@
 
   let open = false;
 
+  // Return successful authentication only to the application that opened this popup.
+  const popupParams = new URLSearchParams(window.location.search);
+  const popupClient = popupParams.get("client");
+  const popupState = popupParams.get("state");
+  let popupOrigin = null;
+  if (popupParams.get("mode") === "popup" && window.opener && popupClient && popupState) {
+    try {
+      const origin = new URL(popupParams.get("origin") || "");
+      if (["https:", "http:"].includes(origin.protocol) && origin.origin === popupParams.get("origin")) {
+        popupOrigin = origin.origin;
+      }
+    } catch {}
+  }
+
+  function returnAuth(token, user) {
+    if (!popupOrigin || !window.opener || window.opener.closed) return;
+    window.opener.postMessage({
+      type: "ZAUTH_SUCCESS", token, user, client_id: popupClient, state: popupState
+    }, popupOrigin);
+  }
+
   // Keep the complete card within the viewport as the form expands.
   function fitFrame() {
     const availableWidth = Math.max(1, document.body.clientWidth - 16);
@@ -568,6 +589,7 @@
       if (data.session?.token) {
         sessionStorage.setItem("ztab_token", data.session.token);
         if (!isSignup) loginSucceeded = true;
+        returnAuth(data.session.token, data.user);
       }
 
       if (data.message?.includes("Signup")) {
